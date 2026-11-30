@@ -1,4 +1,4 @@
-## Unreleased
+## 0.2.0
 
 * **Breaking:** a `Duration` property, including the durations the typed
   `Pug.track.*` methods take, is sent as a protobuf `Duration`, to the
