@@ -1,24 +1,29 @@
 ## Unreleased
 
-* A `Duration` property, including the durations the typed `Pug.track.*`
-  methods take, is sent as a protobuf `Duration`, to the microsecond, which the
-  server stores as a number of seconds, so it can be summed, averaged and
-  compared. It used to be sent as text, such as `"90.5s"`, rounded to the
-  millisecond, so filters and charts on that text do not match the new events.
-  A `Duration` trait in `Pug.identify` is sent as a number of seconds, and a
-  duration beyond ±10,000 years is dropped with a warning.
+* **Breaking:** a `Duration` property, including the durations the typed
+  `Pug.track.*` methods take, is sent as a protobuf `Duration`, to the
+  microsecond, which the server stores as a number of seconds, so it can be
+  summed, averaged and compared. It used to be sent as text, such as `"90.5s"`,
+  rounded to the millisecond, so filters and charts on that text do not match
+  the new events. A `Duration` trait in `Pug.identify` is sent as a number of
+  seconds, and a duration beyond ±10,000 years is dropped with a warning.
 * A self-hosted server and events worker must be at pug v0.0.65 or later
   first: an older server drops the events that carry a duration (before
   v0.0.55, their whole batch), and an older events worker sends every batch
   holding one to its dead-letter queue after the server has accepted it, so the
   SDK logs nothing.
+* **Breaking:** a custom `PugTransport` receives a `Duration`, in event
+  properties and identify traits, as a `PropertyValue` of kind `durationValue`
+  whose `value` is an `int` of microseconds, where it used to receive
+  `stringValue` text such as `"90.5s"`. `Event.toJson()` and `PropertyMapper`
+  change the same way, and `PropertyValue.duration` is new.
 * `Pug.identify()` rejects an external ID that starts with `crawler-`, as it
   does one that starts with `cookieless-`: the server reserves both for IDs it
   derives itself, refuses them in identify and drops any event carrying one. A
   stored external ID with either prefix is discarded, so that user is anonymous
   until the next `identify()`, and queued events carrying one are dropped.
-* `Pug.track('crawler_request')` is dropped with a warning, as the Android and
-  iOS SDKs drop it: the server reserves that kind for its server-side crawler
+* `Pug.track('crawler_request')` is dropped with a warning, as the Android SDK
+  drops it: the server reserves that kind for its server-side crawler
   collectors and drops every one an SDK sends.
 * Going back to 0.1.1 sends the durations of events still queued as text
   holding a number of microseconds.
