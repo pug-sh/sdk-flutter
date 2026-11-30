@@ -137,7 +137,7 @@ with `$` to keep them distinct from your properties:
 | `$projectId` | The project ID passed to `Pug.init(...)`. |
 | `$sdkVersion` | This package's version. |
 | `$platform` | `web` on Flutter web, otherwise the lowercase operating system reported by the target: `android`, `ios`, `macos`, `linux`, `windows`, and `fuchsia` today, with any other value passed through as-is. |
-| `$deviceType` | `tv`, `mobile`, or `desktop`. Omitted on web, where the host device is not detectable. Android TV reports `$platform: android` with `$deviceType: tv`. |
+| `$deviceType` | `tv`, `mobile`, or `desktop`. Omitted on web, where the host device is not detectable. Android TV reports `$platform: android` with `$deviceType: tv`, and an iOS app running on a Mac `$platform: ios` with `$deviceType: desktop` (device_info_plus 11.2.0 or later). |
 | `$os` | The operating system. Equals `$platform` on native targets. On web it is the browser's `navigator.userAgentData.platform`, such as `macOS` or `Windows`, as `@pug-sh/browser` reports it, and is omitted in browsers without user-agent client hints (Safari, Firefox). |
 | `$osVersion` | The operating system version. On web, the `platformVersion` client hint where the browser provides it. |
 | `$locale` | BCP 47 language tag, such as `en-US`. |

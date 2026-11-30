@@ -27,6 +27,20 @@
   collectors and drops every one an SDK sends.
 * Going back to 0.1.1 sends the durations of events still queued as text
   holding a number of microseconds.
+* **Breaking:** on iOS, `$deviceModel` is the hardware identifier, such as
+  `iPhone16,1`, where it used to be the device_info_plus plugin's marketing
+  name, `iPhone 15 Pro`, or just `iPhone` or `iPad` where the plugin had no
+  name. The server, from pug v0.0.66, names `$device` from the identifier with
+  AppleDB's names, which often differ from the plugin's: `iPhone 13 mini`, not
+  `iPhone 13 Mini`. Filters and breakdowns on the old names match none of the
+  new events, in `$deviceModel` or in `$device`. macOS still sends the
+  marketing name.
+* An iOS app running on a Mac sends no `$deviceModel`, since the identifier it
+  reads there is the Mac's CPU architecture, `arm64`. With device_info_plus
+  11.2.0 or later it reports `$deviceType` as `desktop`, as the iOS SDK does,
+  where it used to report `mobile`.
+* On a self-hosted server before pug v0.0.66, iOS events keep the identifier in
+  `$deviceModel` and get no `$device`.
 
 ## 0.1.1
 
