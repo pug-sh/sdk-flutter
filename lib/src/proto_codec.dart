@@ -1,4 +1,6 @@
 import 'package:fixnum/fixnum.dart';
+import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart'
+    as durationpb;
 import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart'
     as structpb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
@@ -72,6 +74,9 @@ class PugProtoCodec {
       'timestampValue' => commonpb.PropertyValue(
         timestampValue: _toTimestamp(property.value as int),
       ),
+      'durationValue' => commonpb.PropertyValue(
+        durationValue: _toDuration(property.value as int),
+      ),
       _ => commonpb.PropertyValue(stringValue: property.value.toString()),
     };
   }
@@ -83,6 +88,13 @@ class PugProtoCodec {
     );
   }
 
+  // A Duration's nanos take the sign of its seconds: remainder keeps the sign of
+  // the micros, where % would make -1.5s into -1s and +0.5s.
+  durationpb.Duration _toDuration(int micros) => durationpb.Duration(
+    seconds: Int64(micros ~/ Duration.microsecondsPerSecond),
+    nanos: micros.remainder(Duration.microsecondsPerSecond) * 1000,
+  );
+
   Map<String, Object?> _propertyMapToPlain(Map<String, PropertyValue> values) {
     return values.map((key, value) {
       final plain = switch (value.kind) {
@@ -91,6 +103,8 @@ class PugProtoCodec {
             value.value as int,
             isUtc: true,
           ).toIso8601String(),
+        'durationValue' =>
+          (value.value as int) / Duration.microsecondsPerSecond,
         _ => value.value,
       };
       return MapEntry(key, plain);

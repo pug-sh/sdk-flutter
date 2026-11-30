@@ -144,6 +144,27 @@ void main() {
     ]);
   });
 
+  test('a crawler_request event is dropped and logged', () {
+    final logger = CapturingLogger();
+    final client = testClient(logger: logger);
+
+    client.track('crawler_request', props: {'path': '/'});
+
+    expect(client.queue.peekUnlocked(), isEmpty);
+    expect(logger.warnings, [
+      'Pug dropped event "crawler_request": the kind is reserved for '
+          'server-side crawler collectors.',
+    ]);
+  });
+
+  test('a kind that only starts with crawler_request is kept', () {
+    final client = testClient();
+
+    client.track('crawler_request_blocked');
+
+    expect(client.queue.peekUnlocked().single.kind, 'crawler_request_blocked');
+  });
+
   test('a blank kind is dropped and logged', () {
     final logger = CapturingLogger();
     final client = testClient(logger: logger);
@@ -196,29 +217,37 @@ void main() {
     ]);
   });
 
-  test('durations are sent as seconds, rounded to the millisecond', () {
+  test('durations keep every microsecond', () {
     final mapped = const PropertyMapper().mapProperties({
       'zero': Duration.zero,
       'whole': const Duration(hours: 1),
-      'half': const Duration(seconds: 90, milliseconds: 500),
-      'millis': const Duration(milliseconds: 1234),
-      'leadingZeros': const Duration(milliseconds: 5),
-      'roundsUp': const Duration(microseconds: 1500),
-      'roundsDown': const Duration(microseconds: 1499),
+      'micros': const Duration(seconds: 90, microseconds: 1),
       'negative': const Duration(milliseconds: -1500),
-      'negativeToZero': const Duration(microseconds: -400),
     });
 
     expect(mapped.map((key, value) => MapEntry(key, value.toJson())), {
-      'zero': {'stringValue': '0s'},
-      'whole': {'stringValue': '3600s'},
-      'half': {'stringValue': '90.5s'},
-      'millis': {'stringValue': '1.234s'},
-      'leadingZeros': {'stringValue': '0.005s'},
-      'roundsUp': {'stringValue': '0.002s'},
-      'roundsDown': {'stringValue': '0.001s'},
-      'negative': {'stringValue': '-1.5s'},
-      'negativeToZero': {'stringValue': '0s'},
+      'zero': {'durationValue': 0},
+      'whole': {'durationValue': 3600000000},
+      'micros': {'durationValue': 90000001},
+      'negative': {'durationValue': -1500000},
     });
+  });
+
+  test('a duration beyond google.protobuf.Duration\'s range is dropped', () {
+    final logger = CapturingLogger();
+    const limit = Duration(seconds: 315576000000, microseconds: 999999);
+
+    final mapped = PropertyMapper(logger: logger).mapProperties({
+      'longest': limit,
+      'longestBack': -limit,
+      'tooLong': limit + const Duration(microseconds: 1),
+      'tooLongBack': -limit - const Duration(microseconds: 1),
+    });
+
+    expect(mapped.keys, ['longest', 'longestBack']);
+    expect(logger.warnings, [
+      'Pug dropped a duration beyond ±10,000 years.',
+      'Pug dropped a duration beyond ±10,000 years.',
+    ]);
   });
 }

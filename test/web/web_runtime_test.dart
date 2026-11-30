@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pug_flutter/pug_flutter.dart';
+import 'package:pug_flutter/src/proto_codec.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -50,14 +51,32 @@ void main() {
     expect(encoded, inInclusiveRange(before, after));
   });
 
-  test('durations past 32 bits of milliseconds keep every digit on web', () {
-    final mapped = const PropertyMapper().mapProperties({
-      'long': const Duration(days: 100, milliseconds: 123),
-      'negative': const Duration(days: -100, milliseconds: -123),
-    });
+  test('durations past 32 bits split into seconds and nanos on web', () {
+    final sent =
+        const PugProtoCodec()
+            .toBatchCreateRequest([
+              Event(
+                eventId: 'event',
+                projectId: 'project',
+                kind: 'video_seeked',
+                sessionId: 'session',
+                distinctId: 'anon',
+                occurTime: 1,
+                customProperties: const PropertyMapper().mapProperties({
+                  'long': const Duration(days: 100, microseconds: 123456),
+                  'negative': const Duration(days: -100, microseconds: -123456),
+                }),
+                autoProperties: const {},
+              ),
+            ])
+            .events
+            .single
+            .customProperties;
 
-    expect(mapped['long']?.value, '8640000.123s');
-    expect(mapped['negative']?.value, '-8640000.123s');
+    expect(sent['long']?.durationValue.seconds.toInt(), 8640000);
+    expect(sent['long']?.durationValue.nanos, 123456000);
+    expect(sent['negative']?.durationValue.seconds.toInt(), -8640000);
+    expect(sent['negative']?.durationValue.nanos, -123456000);
   });
 }
 

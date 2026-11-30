@@ -245,7 +245,8 @@ it in any build mode.
 
 Custom events can use any event name made of letters, digits, `_`, `.` and `-`,
 and any supported property values. An event with another name, such as
-`Order Completed`, is dropped with a warning, and so is a property whose key
+`Order Completed`, is dropped with a warning, as is `crawler_request`, which the
+server reserves for its crawler collectors, and so is a property whose key
 starts with `$`, which is reserved for auto-properties:
 
 ```dart
@@ -327,7 +328,7 @@ Property values supported by the SDK:
 - `bool`
 - finite `int` and `double`
 - `DateTime`
-- `Duration`, sent as seconds rounded to the millisecond, such as `"90.5s"`
+- `Duration`, which the server stores as a number of seconds, so it can be summed and averaged; a self-hosted server and events worker must be at pug v0.0.65 or later to accept one
 - maps and lists that can be JSON encoded
 
 Unsupported or non-finite values are dropped.
@@ -346,7 +347,7 @@ await Pug.identify(
 
 The first identify call includes the anonymous ID so the backend can merge anonymous activity into the identified profile. Later identify calls update traits without resending the anonymous ID.
 
-External IDs must not start with `cookieless-`, which the server reserves for its own cookieless identities. `identify()` logs and ignores such an ID without sending it.
+External IDs must not start with `cookieless-` or `crawler-`, which the server reserves for IDs it derives itself. `identify()` logs and ignores such an ID without sending it.
 
 ## Reset And Sessions
 

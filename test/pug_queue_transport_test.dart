@@ -4,10 +4,16 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart'
+    as structpb;
 import 'package:pug_flutter/pug_flutter.dart';
 import 'package:pug_flutter/src/connect_transport.dart';
 import 'package:pug_flutter/src/event_queue_storage.dart';
+import 'package:pug_flutter/src/gen/common/v1/property_value.pb.dart'
+    as commonpb;
 import 'package:pug_flutter/src/gen/sdk/events/v1/events.pb.dart' as eventspb;
+import 'package:pug_flutter/src/gen/sdk/profiles/v1/profiles.pb.dart'
+    as profilespb;
 import 'package:pug_flutter/src/push_models.dart';
 
 import 'test_support.dart';
@@ -164,70 +170,85 @@ void main() {
     },
   );
 
-  test(
-    'identify rejects the reserved cookieless- prefix without sending',
-    () async {
-      final transport = FakeTransport();
-      final storage = MemoryPugStorage();
-      final client = testClient(transport: transport, storage: storage);
+  for (final prefix in ['cookieless-', 'crawler-']) {
+    test(
+      'identify rejects the reserved $prefix prefix without sending',
+      () async {
+        final transport = FakeTransport();
+        final storage = MemoryPugStorage();
+        final client = testClient(transport: transport, storage: storage);
 
-      await expectLater(
-        client.identify('cookieless-abc'),
-        throwsA(isA<ArgumentError>()),
-      );
+        await expectLater(
+          client.identify('${prefix}abc'),
+          throwsA(
+            isA<ArgumentError>().having(
+              (error) => error.message,
+              'message',
+              contains('reserved "$prefix"'),
+            ),
+          ),
+        );
 
-      expect(transport.identifies, isEmpty);
-      expect(storage.getString('__pug_project_external_id__'), isNull);
-    },
-  );
+        expect(transport.identifies, isEmpty);
+        expect(storage.getString('__pug_project_external_id__'), isNull);
+      },
+    );
 
-  test(
-    'a stored external id with the reserved prefix is discarded on restore',
-    () async {
-      final storage =
-          MemoryPugStorage()
-            ..setString(
-              '__pug_project_profile__',
-              jsonEncode({
-                'anonymousId': 'anon-stored',
-                'externalId': 'cookieless-abc',
-              }),
-            )
-            ..setString('__pug_project_external_id__', 'cookieless-abc');
-      final logger = CapturingLogger();
-      final transport = FakeTransport();
-      final client = testClient(
-        storage: storage,
-        logger: logger,
-        transport: transport,
-      );
+    test(
+      'a stored external id with the reserved $prefix prefix is discarded on '
+      'restore',
+      () async {
+        final storage =
+            MemoryPugStorage()
+              ..setString(
+                '__pug_project_profile__',
+                jsonEncode({
+                  'anonymousId': 'anon-stored',
+                  'externalId': '${prefix}abc',
+                }),
+              )
+              ..setString('__pug_project_external_id__', '${prefix}abc');
+        final logger = CapturingLogger();
+        final transport = FakeTransport();
+        final client = testClient(
+          storage: storage,
+          logger: logger,
+          transport: transport,
+        );
 
-      client.track('after_restore');
+        client.track('after_restore');
 
-      expect(client.queue.peekUnlocked().last.distinctId, 'anon-stored');
-      expect(readProfile(storage), {'anonymousId': 'anon-stored'});
-      expect(storage.getString('__pug_project_external_id__'), isNull);
-      expect(logger.warnings, contains(contains('reserved "cookieless-"')));
+        expect(client.queue.peekUnlocked().last.distinctId, 'anon-stored');
+        expect(readProfile(storage), {'anonymousId': 'anon-stored'});
+        expect(storage.getString('__pug_project_external_id__'), isNull);
+        expect(logger.warnings, contains(contains('reserved "$prefix"')));
 
-      // The discarded id no longer counts, so the next identify is a first
-      // identify and carries the anonymous id for the backend merge.
-      await client.identify('user-1');
-      expect(transport.identifies.single.anonymousId, 'anon-stored');
-    },
-  );
+        // The discarded id no longer counts, so the next identify is a first
+        // identify and carries the anonymous id for the backend merge.
+        await client.identify('user-1');
+        expect(transport.identifies.single.anonymousId, 'anon-stored');
+      },
+    );
 
-  test('a reserved external id seeding a missing profile is discarded', () {
-    final storage =
-        MemoryPugStorage()
-          ..setString('__pug_project_external_id__', 'cookieless-abc');
-    final client = testClient(storage: storage);
+    test(
+      'a reserved $prefix external id seeding a missing profile is discarded',
+      () {
+        final storage =
+            MemoryPugStorage()
+              ..setString('__pug_project_external_id__', '${prefix}abc');
+        final client = testClient(storage: storage);
 
-    client.track('after_restore');
+        client.track('after_restore');
 
-    expect(client.queue.peekUnlocked().last.distinctId, startsWith('anon-'));
-    expect(readProfile(storage)['externalId'], isNull);
-    expect(storage.getString('__pug_project_external_id__'), isNull);
-  });
+        expect(
+          client.queue.peekUnlocked().last.distinctId,
+          startsWith('anon-'),
+        );
+        expect(readProfile(storage)['externalId'], isNull);
+        expect(storage.getString('__pug_project_external_id__'), isNull);
+      },
+    );
+  }
 
   test('a legitimate external id seeding a missing profile is restored', () {
     final storage =
@@ -243,6 +264,19 @@ void main() {
     expect(logger.warnings, isNot(contains(contains('reserved'))));
   });
 
+  for (final id in ['user-crawler-1', 'crawlerbot-7']) {
+    test('identify accepts $id, which has no reserved prefix', () async {
+      final transport = FakeTransport();
+      final client = testClient(transport: transport);
+
+      await client.identify(id);
+      client.track('identified');
+
+      expect(transport.identifies.single.externalId, id);
+      expect(client.queue.peekUnlocked().last.distinctId, id);
+    });
+  }
+
   test('queued events with a reserved distinct id are discarded on load', () {
     final storage =
         MemoryPugStorage()..setString(
@@ -250,6 +284,7 @@ void main() {
           jsonEncode([
             {...fakeEvent('stale').toJson(), 'distinctId': 'cookieless-abc'},
             fakeEvent('kept').toJson(),
+            {...fakeEvent('crawled').toJson(), 'distinctId': 'crawler-abc'},
           ]),
         );
     final logger = CapturingLogger();
@@ -261,7 +296,39 @@ void main() {
     );
 
     expect(queue.peekUnlocked().single.kind, 'kept');
-    expect(logger.warnings, contains(contains('discarded 1 queued events')));
+    expect(logger.warnings, contains(contains('discarded 2 queued events')));
+  });
+
+  test('a queued duration survives a restart', () {
+    final storage = MemoryPugStorage();
+    PugEventQueue openQueue() => PugEventQueue(
+      key: 'queue',
+      storage: storage,
+      logger: CapturingLogger(),
+      maxQueueSize: 10,
+    );
+    final event = fakeEvent('video_seeked');
+    openQueue().push(
+      Event(
+        eventId: event.eventId,
+        projectId: event.projectId,
+        kind: event.kind,
+        sessionId: event.sessionId,
+        distinctId: event.distinctId,
+        occurTime: event.occurTime,
+        customProperties: {
+          'fromPosition': PropertyValue.duration(
+            const Duration(seconds: -90, microseconds: -1),
+          ),
+        },
+        autoProperties: const {},
+      ),
+    );
+
+    final restored =
+        openQueue().peekUnlocked().single.customProperties['fromPosition']!;
+    expect(restored.kind, 'durationValue');
+    expect(restored.value, -90000001);
   });
 
   test('a corrupt stored profile is not echoed into the debug log', () {
@@ -368,6 +435,89 @@ void main() {
     );
 
     await expectLater(transport.send(fakeEvent('one')), completes);
+  });
+
+  group('connect transport sends durations', () {
+    late List<List<int>> bodies;
+    late ConnectPugTransport transport;
+
+    setUp(() {
+      bodies = [];
+      transport = ConnectPugTransport(
+        endpoint: 'https://api.pugs.dev',
+        apiKey: 'key',
+        httpClient: MockClient((request) async {
+          bodies.add(request.bodyBytes);
+          return http.Response('', 200);
+        }),
+      );
+    });
+
+    test('as google.protobuf.Duration', () async {
+      final event = fakeEvent('video_seeked');
+      await transport.send(
+        Event(
+          eventId: event.eventId,
+          projectId: event.projectId,
+          kind: event.kind,
+          sessionId: event.sessionId,
+          distinctId: event.distinctId,
+          occurTime: event.occurTime,
+          customProperties: const PropertyMapper().mapProperties({
+            'position': const Duration(seconds: 90, microseconds: 500001),
+            'rewind': const Duration(seconds: -1, milliseconds: -500),
+            'nudgeBack': const Duration(microseconds: -1),
+            'still': Duration.zero,
+          }),
+          autoProperties: const {},
+        ),
+      );
+
+      final sent =
+          eventspb.BatchCreateRequest.fromBuffer(
+            bodies.single,
+          ).events.single.customProperties;
+      expect(
+        sent.map(
+          (key, value) => MapEntry(key, (
+            value.whichValue(),
+            value.durationValue.seconds.toInt(),
+            value.durationValue.nanos,
+          )),
+        ),
+        {
+          'position': (
+            commonpb.PropertyValue_Value.durationValue,
+            90,
+            500001000,
+          ),
+          'rewind': (
+            commonpb.PropertyValue_Value.durationValue,
+            -1,
+            -500000000,
+          ),
+          'nudgeBack': (commonpb.PropertyValue_Value.durationValue, 0, -1000),
+          'still': (commonpb.PropertyValue_Value.durationValue, 0, 0),
+        },
+      );
+    });
+
+    test('as seconds in identify traits', () async {
+      await transport.identify(
+        IdentifyRequest(
+          projectId: 'project',
+          externalId: 'user-1',
+          traits: const PropertyMapper().mapProperties({
+            'watched': const Duration(minutes: 1, milliseconds: 500),
+          }),
+        ),
+      );
+
+      final traits =
+          profilespb.IdentifyRequest.fromBuffer(bodies.single).traits.fields;
+      expect(traits['watched']?.whichKind(), structpb.Value_Kind.numberValue);
+      expect(traits['watched']?.numberValue, 60.5);
+    });
   });
 
   group('connect transport reads the BatchCreate response', () {

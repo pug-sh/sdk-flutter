@@ -5,9 +5,13 @@ import 'configuration.dart';
 import 'contracts.dart';
 import 'state_storage.dart';
 
-/// The server mints cookieless identities with this prefix and rejects any
-/// client-sent `distinct_id` or `external_id` that carries it.
-const String reservedDistinctIdPrefix = 'cookieless-';
+/// The server mints its own ids with these prefixes, for cookieless events and
+/// crawler requests, and rejects any client-sent `distinct_id` or
+/// `external_id` that carries one.
+const List<String> _reservedIdPrefixes = ['cookieless-', 'crawler-'];
+
+String? reservedPrefixOf(String id) =>
+    _reservedIdPrefixes.where(id.startsWith).firstOrNull;
 
 class SessionState {
   const SessionState({
@@ -162,8 +166,9 @@ class PugIdentity {
           anonymousId: 'anon-${_ids.nextId()}',
           externalId: _storage.getString(_keys.externalId),
         );
-    if (profile.externalId?.startsWith(reservedDistinctIdPrefix) ?? false) {
-      return _discardReservedExternalId(profile);
+    final reserved = reservedPrefixOf(profile.externalId ?? '');
+    if (reserved != null) {
+      return _discardReservedExternalId(profile, reserved);
     }
     if (current == null) {
       _storeProfile(profile);
@@ -213,15 +218,14 @@ class PugIdentity {
     _storage.remove(_keys.externalId);
   }
 
-  // A device can carry the prefix from an identify the server accepted before
+  // A device can carry a prefix from an identify the server accepted before
   // reserving it. As the distinct_id, it gets every event dropped as
   // invalid_event, and on a server before pug v0.0.55 every batch rejected as
   // invalid_argument, which the dispatcher drops as permanent.
-  ProfileState _discardReservedExternalId(ProfileState profile) {
+  ProfileState _discardReservedExternalId(ProfileState profile, String prefix) {
     _logger.warn(
-      'Pug stored external ID uses the reserved "$reservedDistinctIdPrefix" '
-      'prefix, discarding it. The user is treated as anonymous until '
-      'identify() is called again.',
+      'Pug stored external ID uses the reserved "$prefix" prefix, discarding '
+      'it. The user is treated as anonymous until identify() is called again.',
     );
     final healed = ProfileState(anonymousId: profile.anonymousId);
     _storeProfile(healed);

@@ -565,7 +565,7 @@ void main() {
       expect(jsonEncode(typed), equals(jsonEncode(untyped)));
     });
 
-    test('Pug.track.videoSeeked sends its positions in seconds', () async {
+    test('Pug.track.videoSeeked sends its positions as durations', () async {
       final typedReqs = await _captureRequests(() {
         Pug.track.videoSeeked(
           videoId: 'v-1',
@@ -578,8 +578,8 @@ void main() {
           'video_seeked',
           props: {
             'videoId': 'v-1',
-            'fromPosition': '90.5s',
-            'toPosition': '120s',
+            'fromPosition': const Duration(seconds: 90, milliseconds: 500),
+            'toPosition': const Duration(minutes: 2),
           },
         );
       });
@@ -587,8 +587,8 @@ void main() {
       expect(typedReqs, hasLength(1));
       expect(typedReqs.single['customProperties'], {
         'videoId': {'stringValue': 'v-1'},
-        'fromPosition': {'stringValue': '90.5s'},
-        'toPosition': {'stringValue': '120s'},
+        'fromPosition': {'durationValue': 90500000},
+        'toPosition': {'durationValue': 120000000},
       });
       expect(
         jsonEncode(_stripVolatile(typedReqs)),

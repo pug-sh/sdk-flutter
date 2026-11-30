@@ -97,13 +97,11 @@ class PugEventQueue {
       // drops each one, and before pug v0.0.55 rejected any batch holding one,
       // healthy events included.
       final restored = events.length;
-      events.removeWhere(
-        (event) => event.distinctId.startsWith(reservedDistinctIdPrefix),
-      );
+      events.removeWhere((event) => reservedPrefixOf(event.distinctId) != null);
       if (events.length < restored) {
         _logger.warn(
           'Pug discarded ${restored - events.length} queued events whose '
-          'distinct ID uses the reserved "$reservedDistinctIdPrefix" prefix.',
+          'distinct ID uses a reserved prefix.',
         );
       }
       return events;

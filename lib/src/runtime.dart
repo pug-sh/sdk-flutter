@@ -27,6 +27,10 @@ import 'version.dart';
 // Event.kind's rule in proto/sdk/events/v1/events.proto.
 final RegExp _eventKindPattern = RegExp(r'^[a-zA-Z0-9_.-]+$');
 
+// A crawler collector's kind: the server requires the crawler's request on it
+// and no identity, so it drops every SDK event of this kind.
+const String _crawlerRequestKind = 'crawler_request';
+
 class PugClient with WidgetsBindingObserver {
   PugClient({
     required this.projectId,
@@ -266,6 +270,13 @@ class PugClient with WidgetsBindingObserver {
   }
 
   bool _acceptsKind(String kind) {
+    if (kind == _crawlerRequestKind) {
+      _options.logger.warn(
+        'Pug dropped event "$kind": the kind is reserved for server-side '
+        'crawler collectors.',
+      );
+      return false;
+    }
     if (_eventKindPattern.hasMatch(kind)) {
       return true;
     }
@@ -288,11 +299,11 @@ class PugClient with WidgetsBindingObserver {
     if (externalId.trim().isEmpty) {
       throw ArgumentError('externalId is required');
     }
-    if (externalId.startsWith(reservedDistinctIdPrefix)) {
+    final reserved = reservedPrefixOf(externalId);
+    if (reserved != null) {
       throw ArgumentError(
-        'externalId must not start with the reserved '
-        '"$reservedDistinctIdPrefix" prefix, which the server uses for '
-        'cookieless identities',
+        'externalId must not start with the reserved "$reserved" prefix, '
+        'which the server uses for ids it derives itself',
       );
     }
     if (!_consent.isGranted) {
