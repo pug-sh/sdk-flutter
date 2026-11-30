@@ -179,7 +179,7 @@ Property mapping:
 - finite `double`/`num` -> `doubleValue`.
 - `DateTime` -> `timestampValue`.
 - JSON-encodable maps/lists/objects -> JSON `stringValue`.
-- `Duration` -> `stringValue` in options.proto's text form for `google.protobuf.Duration`, seconds with a trailing `s` (`"90.5s"`), rounded to the millisecond as sdk-android and sdk-ios send it, so one duration aggregates as one value across SDKs.
+- `Duration` -> `durationValue`, a `google.protobuf.Duration` to the microsecond (Dart's resolution), as options.proto requires of every SDK. The server stores it as seconds in the Float64 slot, so it sums and averages where the old `"90.5s"` text could not. A self-hosted server and events worker must be at pug v0.0.65 or later: an older server drops the event (before v0.0.55, its batch), and an older events worker dead-letters the whole batch after the server accepted it. One beyond the type's ±10,000 years is dropped with a warning. `_toDuration` splits it with `~/` and `remainder`, never `%`, because the nanos take the sign of the seconds. Identify traits are a `google.protobuf.Struct`, so `_propertyMapToPlain` sends a `Duration` trait as a number of seconds, as sdk-android does.
 - `null` is dropped silently.
 - unsupported or non-finite values are dropped with a warning.
 

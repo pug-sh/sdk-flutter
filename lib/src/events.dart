@@ -79,6 +79,8 @@ class PropertyValue {
       PropertyValue._('doubleValue', value);
   factory PropertyValue.timestamp(int millis) =>
       PropertyValue._('timestampValue', millis);
+  factory PropertyValue.duration(Duration value) =>
+      PropertyValue._('durationValue', value.inMicroseconds);
 
   final String kind;
   final Object value;
@@ -93,6 +95,9 @@ class PropertyValue {
       'intValue' => PropertyValue.int(value! as int),
       'doubleValue' => PropertyValue.double((value! as num).toDouble()),
       'timestampValue' => PropertyValue.timestamp(value! as int),
+      'durationValue' => PropertyValue.duration(
+        Duration(microseconds: value! as int),
+      ),
       _ => PropertyValue.string(value.toString()),
     };
   }
@@ -176,7 +181,11 @@ class PropertyMapper {
       return PropertyValue.timestamp(value.toUtc().millisecondsSinceEpoch);
     }
     if (value is Duration) {
-      return PropertyValue.string(_durationText(value));
+      if (value.inSeconds.abs() > _maxDurationSeconds) {
+        logger.warn('Pug dropped a duration beyond ±10,000 years.');
+        return null;
+      }
+      return PropertyValue.duration(value);
     }
     if (value is Iterable || value is Map) {
       try {
@@ -216,24 +225,8 @@ class PropertyMapper {
   }
 }
 
-// options.proto's text form for a google.protobuf.Duration ("0s", "1.5s"),
-// rounded to the millisecond as sdk-android and sdk-ios send it, so one
-// duration is one value across SDKs.
-String _durationText(Duration duration) {
-  final micros = duration.inMicroseconds;
-  final millis = (micros.abs() + 500) ~/ 1000;
-  final sign = micros < 0 && millis > 0 ? '-' : '';
-  final seconds = millis ~/ 1000;
-  final fraction = millis % 1000;
-  if (fraction == 0) {
-    return '$sign${seconds}s';
-  }
-  final digits = fraction
-      .toString()
-      .padLeft(3, '0')
-      .replaceFirst(RegExp(r'0+$'), '');
-  return '$sign$seconds.${digits}s';
-}
+// google.protobuf.Duration's range.
+const _maxDurationSeconds = 315576000000;
 
 enum WellKnownPropertyType {
   string('a string'),

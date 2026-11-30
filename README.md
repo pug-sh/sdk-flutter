@@ -327,7 +327,7 @@ Property values supported by the SDK:
 - `bool`
 - finite `int` and `double`
 - `DateTime`
-- `Duration`, sent as seconds rounded to the millisecond, such as `"90.5s"`
+- `Duration`, which the server stores as a number of seconds, so it can be summed and averaged; a self-hosted server and events worker must be at pug v0.0.65 or later to accept one
 - maps and lists that can be JSON encoded
 
 Unsupported or non-finite values are dropped.

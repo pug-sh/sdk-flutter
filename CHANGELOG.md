@@ -1,3 +1,20 @@
+## Unreleased
+
+* A `Duration` property, including the durations the typed `Pug.track.*`
+  methods take, is sent as a protobuf `Duration`, to the microsecond, which the
+  server stores as a number of seconds, so it can be summed, averaged and
+  compared. It used to be sent as text, such as `"90.5s"`, rounded to the
+  millisecond, so filters and charts on that text do not match the new events.
+  A `Duration` trait in `Pug.identify` is sent as a number of seconds, and a
+  duration beyond ±10,000 years is dropped with a warning.
+* A self-hosted server and events worker must be at pug v0.0.65 or later
+  first: an older server drops the events that carry a duration (before
+  v0.0.55, their whole batch), and an older events worker sends every batch
+  holding one to its dead-letter queue after the server has accepted it, so the
+  SDK logs nothing.
+* Going back to 0.1.1 sends the durations of events still queued as text
+  holding a number of microseconds.
+
 ## 0.1.1
 
 * pub.dev lists web support. `lib/src/auto_properties.dart` imported `dart:io`
