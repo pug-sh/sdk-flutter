@@ -126,6 +126,29 @@ void main() {
     expect(await _channelFor('fuchsia'), isNull);
   });
 
+  test('ios and macos payloads reach their own mappers', () async {
+    final ios = await SystemPugAutoPropertyProvider.deviceProperties(
+      _PayloadSpy(const {
+        'modelName': 'iPhone 15 Pro',
+        'isiOSAppOnMac': false,
+        'utsname': {'machine': 'iPhone16,1'},
+      }),
+      isWeb: false,
+      operatingSystem: 'ios',
+    );
+    final macos = await SystemPugAutoPropertyProvider.deviceProperties(
+      _PayloadSpy(const {
+        'modelName': 'MacBook Pro (14-inch, 2021)',
+        'model': 'MacBookPro18,3',
+      }),
+      isWeb: false,
+      operatingSystem: 'macos',
+    );
+
+    expect(ios[r'$deviceModel'], 'iPhone16,1');
+    expect(macos[r'$deviceModel'], 'MacBook Pro (14-inch, 2021)');
+  });
+
   test(
     'linux sends no device fields, since os-release names the distro',
     () async {
@@ -161,31 +184,84 @@ void main() {
     },
   );
 
-  test('apple auto-properties prefer the marketing name', () {
+  test('apple auto-properties send the hardware identifier, not a name', () {
     final props = SystemPugAutoPropertyProvider.appleProperties(const {
       'systemVersion': '18.5',
       'modelName': 'iPhone 15 Pro',
       'model': 'iPhone',
       'name': "Praveen's iPhone",
+      'isiOSAppOnMac': false,
+      'utsname': <Object?, Object?>{'machine': 'iPhone16,1'},
     });
 
     expect(props[r'$osVersion'], '18.5');
     expect(props[r'$deviceManufacturer'], 'Apple');
-    expect(props[r'$deviceModel'], 'iPhone 15 Pro');
+    expect(props[r'$deviceModel'], 'iPhone16,1');
+    expect(props.containsKey(r'$device'), isFalse);
     expect(props.containsKey(r'$deviceName'), isFalse);
+    expect(props.values, isNot(contains("Praveen's iPhone")));
+    expect(props.containsKey(r'$deviceType'), isFalse);
   });
 
-  test('an unresolved apple model falls back to the coarse identifier', () {
-    for (final placeholder in const ['Unknown device', 'Unknown Model', '']) {
-      final props = SystemPugAutoPropertyProvider.appleProperties({
-        'systemVersion': '18.5',
-        'modelName': placeholder,
+  test('an apple payload without an identifier sends no model', () {
+    for (final data in const <Map<String, dynamic>>[
+      {'modelName': 'iPhone 15 Pro', 'model': 'iPhone'},
+      {
+        'modelName': 'iPhone 15 Pro',
         'model': 'iPhone',
+        'utsname': {'machine': ''},
+      },
+    ]) {
+      final props = SystemPugAutoPropertyProvider.appleProperties(data);
+
+      expect(props.containsKey(r'$deviceModel'), isFalse, reason: '$data');
+      expect(props[r'$deviceManufacturer'], 'Apple');
+    }
+  });
+
+  test(
+    'a payload from before isiOSAppOnMac existed still sends the identifier',
+    () {
+      final props = SystemPugAutoPropertyProvider.appleProperties(const {
+        'systemVersion': '18.5',
+        'model': 'iPhone',
+        'utsname': <Object?, Object?>{'machine': 'iPhone16,1'},
       });
 
-      expect(props[r'$deviceModel'], 'iPhone');
-      expect(props[r'$osVersion'], '18.5');
+      expect(props[r'$deviceModel'], 'iPhone16,1');
+      expect(props.containsKey(r'$deviceType'), isFalse);
+    },
+  );
+
+  test('an ios app on a mac sends no model, with or without isiOSAppOnMac', () {
+    for (final data in const <Map<String, dynamic>>[
+      {
+        'modelName': 'Unknown device',
+        'model': 'iPad',
+        'isiOSAppOnMac': true,
+        'utsname': {'machine': 'arm64'},
+      },
+      {
+        'model': 'iPad',
+        'utsname': {'machine': 'arm64'},
+      },
+    ]) {
+      final props = SystemPugAutoPropertyProvider.appleProperties(data);
+
+      expect(props.containsKey(r'$deviceModel'), isFalse, reason: '$data');
+      expect(props[r'$deviceManufacturer'], 'Apple');
     }
+  });
+
+  test('an ios app on a mac is a desktop, as the ios sdk reports it', () {
+    final props = SystemPugAutoPropertyProvider.appleProperties(const {
+      'modelName': 'Unknown device',
+      'model': 'iPad',
+      'isiOSAppOnMac': true,
+      'utsname': {'machine': 'arm64'},
+    });
+
+    expect(props[r'$deviceType'], 'desktop');
   });
 
   test('device type is the form factor behind the platform', () {
@@ -256,14 +332,25 @@ void main() {
     expect(props.values, isNot(contains('PRAVEEN-DESKTOP')));
   });
 
-  test('an unresolved macos model falls back to the identifier', () {
+  test('macos auto-properties prefer the marketing name', () {
     final props = SystemPugAutoPropertyProvider.macosProperties(const {
-      'modelName': 'Unknown Model',
+      'modelName': 'MacBook Pro (14-inch, 2021)',
       'model': 'MacBookPro18,3',
     });
 
-    expect(props[r'$deviceModel'], 'MacBookPro18,3');
-    expect(props[r'$deviceManufacturer'], 'Apple');
+    expect(props[r'$deviceModel'], 'MacBook Pro (14-inch, 2021)');
+  });
+
+  test('an unresolved macos model falls back to the identifier', () {
+    for (final placeholder in const ['Unknown Model', '', null]) {
+      final props = SystemPugAutoPropertyProvider.macosProperties({
+        'modelName': placeholder,
+        'model': 'MacBookPro18,3',
+      });
+
+      expect(props[r'$deviceModel'], 'MacBookPro18,3');
+      expect(props[r'$deviceManufacturer'], 'Apple');
+    }
   });
 
   test('a missing os version is omitted, not sent empty', () {
@@ -311,4 +398,26 @@ class _ChannelSpy extends DeviceInfoPlugin {
 
   @override
   Future<LinuxDeviceInfo> get linuxInfo async => throw const _Reached('linux');
+}
+
+class _PayloadSpy extends DeviceInfoPlugin {
+  _PayloadSpy(this.data);
+
+  final Map<String, dynamic> data;
+
+  @override
+  Future<IosDeviceInfo> get iosInfo async => _Payload(data);
+
+  @override
+  Future<MacOsDeviceInfo> get macOsInfo async => _Payload(data);
+}
+
+class _Payload implements IosDeviceInfo, MacOsDeviceInfo {
+  _Payload(this.data);
+
+  @override
+  final Map<String, dynamic> data;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

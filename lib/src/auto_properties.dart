@@ -24,9 +24,10 @@ class PugStaticAutoPropertyProvider implements PugAutoPropertyProvider {
   Map<String, Object?> properties() => Map<String, Object?>.of(_properties);
 }
 
-/// `device_info_plus` marketing-name lookup misses. Non-empty, so an emptiness
-/// check alone would ship them as `$deviceModel`. From 13.1.0; recheck on bump.
-const _unknownAppleModels = {'Unknown device', 'Unknown Model'};
+/// `device_info_plus`'s macOS `modelName` for a Mac it has no name for, since
+/// `modelName` arrived in 11.2.0. Non-empty, so an emptiness check alone would
+/// ship it as `$deviceModel`. Recheck on bump.
+const _unknownMacModel = 'Unknown Model';
 
 /// `type.television` is the deprecated predecessor of `leanback`, still present
 /// on older Android TVs.
@@ -146,7 +147,8 @@ class SystemPugAutoPropertyProvider implements PugAutoPropertyProvider {
       // the preloaded IANA identifier ($timezone in _staticProperties) when
       // flutter_timezone resolved it.
       r'$timezone': DateTime.now().timeZoneName,
-      // androidProperties overrides this with `tv` via _staticProperties below.
+      // androidProperties (`tv`) and appleProperties (`desktop`) override this
+      // via _staticProperties below.
       if (type != null) r'$deviceType': type,
       ..._screenProperties(),
       ..._staticProperties,
@@ -169,9 +171,10 @@ class SystemPugAutoPropertyProvider implements PugAutoPropertyProvider {
     return operatingSystem.toLowerCase();
   }
 
-  /// `tv` never comes from here: Android TV reports `android`, so only
-  /// [androidProperties] can identify it. Null on web and unknown targets, so
-  /// `$deviceType` is omitted rather than guessed into the wrong bucket.
+  /// Android TV reports `android` and an iOS app on a Mac `ios`, so only
+  /// [androidProperties] can identify `tv` and only [appleProperties] the Mac's
+  /// `desktop`. Null on web and unknown targets, so `$deviceType` is omitted
+  /// rather than guessed into the wrong bucket.
   @visibleForTesting
   static String? deviceType({
     required bool isWeb,
@@ -255,14 +258,23 @@ class SystemPugAutoPropertyProvider implements PugAutoPropertyProvider {
     };
   }
 
-  /// Omits the payload's `name`: user-assigned device names are PII.
+  /// Sends the hardware identifier (`iPhone17,1`), not the plugin's marketing
+  /// name: from pug v0.0.66 the server names `$device` from it. An iOS app
+  /// running on a Mac gets the CPU architecture (`arm64`) instead, which lacks
+  /// the comma every Apple identifier has; testing the comma rather than
+  /// `isiOSAppOnMac` also covers device_info_plus before 11.2.0, which has no
+  /// such flag. Omits the payload's `name`: user-assigned device names are PII.
   @visibleForTesting
   static Map<String, Object?> appleProperties(Map<String, dynamic> data) {
     final osVersion = data['systemVersion']?.toString() ?? '';
+    final utsname = data['utsname'];
+    final identifier =
+        utsname is Map ? (utsname['machine']?.toString() ?? '') : '';
     return {
       if (osVersion.isNotEmpty) r'$osVersion': osVersion,
       r'$deviceManufacturer': 'Apple',
-      r'$deviceModel': _appleModel(data),
+      if (identifier.contains(',')) r'$deviceModel': identifier,
+      if (data['isiOSAppOnMac'] == true) r'$deviceType': 'desktop',
     };
   }
 
@@ -274,22 +286,18 @@ class SystemPugAutoPropertyProvider implements PugAutoPropertyProvider {
     return {r'$deviceModel': data['productName']?.toString() ?? ''};
   }
 
+  /// Keeps the marketing name, unlike iOS: the server names devices only on
+  /// Android and iOS events.
   @visibleForTesting
   static Map<String, Object?> macosProperties(Map<String, dynamic> data) {
+    final modelName = data['modelName']?.toString() ?? '';
     return {
       r'$deviceManufacturer': 'Apple',
-      r'$deviceModel': _appleModel(data),
+      r'$deviceModel':
+          modelName.isNotEmpty && modelName != _unknownMacModel
+              ? modelName
+              : data['model']?.toString() ?? '',
     };
-  }
-
-  /// The marketing name when the plugin resolved one, else the raw identifier:
-  /// "iPhone" from `UIDevice.model`, "MacBookPro18,3" from sysctl.
-  static String _appleModel(Map<String, dynamic> data) {
-    final modelName = data['modelName']?.toString() ?? '';
-    if (modelName.isNotEmpty && !_unknownAppleModels.contains(modelName)) {
-      return modelName;
-    }
-    return data['model']?.toString() ?? '';
   }
 
   static Future<String> _systemTimezone() async =>
