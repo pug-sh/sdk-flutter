@@ -144,6 +144,19 @@ void main() {
     ]);
   });
 
+  test('a crawler_request event is dropped and logged', () {
+    final logger = CapturingLogger();
+    final client = testClient(logger: logger);
+
+    client.track('crawler_request', props: {'path': '/'});
+
+    expect(client.queue.peekUnlocked(), isEmpty);
+    expect(logger.warnings, [
+      'Pug dropped event "crawler_request": the kind is reserved for '
+          'server-side crawler collectors.',
+    ]);
+  });
+
   test('a blank kind is dropped and logged', () {
     final logger = CapturingLogger();
     final client = testClient(logger: logger);

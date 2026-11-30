@@ -17,6 +17,9 @@
   derives itself, refuses them in identify and drops any event carrying one. A
   stored external ID with either prefix is discarded, so that user is anonymous
   until the next `identify()`, and queued events carrying one are dropped.
+* `Pug.track('crawler_request')` is dropped with a warning, as the Android and
+  iOS SDKs drop it: the server reserves that kind for its server-side crawler
+  collectors and drops every one an SDK sends.
 * Going back to 0.1.1 sends the durations of events still queued as text
   holding a number of microseconds.
 

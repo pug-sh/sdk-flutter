@@ -245,7 +245,8 @@ it in any build mode.
 
 Custom events can use any event name made of letters, digits, `_`, `.` and `-`,
 and any supported property values. An event with another name, such as
-`Order Completed`, is dropped with a warning, and so is a property whose key
+`Order Completed`, is dropped with a warning, as is `crawler_request`, which the
+server reserves for its crawler collectors, and so is a property whose key
 starts with `$`, which is reserved for auto-properties:
 
 ```dart
