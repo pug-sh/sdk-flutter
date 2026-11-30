@@ -264,6 +264,19 @@ void main() {
     expect(logger.warnings, isNot(contains(contains('reserved'))));
   });
 
+  for (final id in ['user-crawler-1', 'crawlerbot-7']) {
+    test('identify accepts $id, which has no reserved prefix', () async {
+      final transport = FakeTransport();
+      final client = testClient(transport: transport);
+
+      await client.identify(id);
+      client.track('identified');
+
+      expect(transport.identifies.single.externalId, id);
+      expect(client.queue.peekUnlocked().last.distinctId, id);
+    });
+  }
+
   test('queued events with a reserved distinct id are discarded on load', () {
     final storage =
         MemoryPugStorage()..setString(

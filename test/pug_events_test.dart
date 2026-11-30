@@ -157,6 +157,14 @@ void main() {
     ]);
   });
 
+  test('a kind that only starts with crawler_request is kept', () {
+    final client = testClient();
+
+    client.track('crawler_request_blocked');
+
+    expect(client.queue.peekUnlocked().single.kind, 'crawler_request_blocked');
+  });
+
   test('a blank kind is dropped and logged', () {
     final logger = CapturingLogger();
     final client = testClient(logger: logger);
