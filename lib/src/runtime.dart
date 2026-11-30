@@ -288,11 +288,11 @@ class PugClient with WidgetsBindingObserver {
     if (externalId.trim().isEmpty) {
       throw ArgumentError('externalId is required');
     }
-    if (externalId.startsWith(reservedDistinctIdPrefix)) {
+    final reserved = reservedPrefixOf(externalId);
+    if (reserved != null) {
       throw ArgumentError(
-        'externalId must not start with the reserved '
-        '"$reservedDistinctIdPrefix" prefix, which the server uses for '
-        'cookieless identities',
+        'externalId must not start with the reserved "$reserved" prefix, '
+        'which the server uses for ids it derives itself',
       );
     }
     if (!_consent.isGranted) {

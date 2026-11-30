@@ -346,7 +346,7 @@ await Pug.identify(
 
 The first identify call includes the anonymous ID so the backend can merge anonymous activity into the identified profile. Later identify calls update traits without resending the anonymous ID.
 
-External IDs must not start with `cookieless-`, which the server reserves for its own cookieless identities. `identify()` logs and ignores such an ID without sending it.
+External IDs must not start with `cookieless-` or `crawler-`, which the server reserves for IDs it derives itself. `identify()` logs and ignores such an ID without sending it.
 
 ## Reset And Sessions
 

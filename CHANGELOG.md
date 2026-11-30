@@ -12,6 +12,11 @@
   v0.0.55, their whole batch), and an older events worker sends every batch
   holding one to its dead-letter queue after the server has accepted it, so the
   SDK logs nothing.
+* `Pug.identify()` rejects an external ID that starts with `crawler-`, as it
+  does one that starts with `cookieless-`: the server reserves both for IDs it
+  derives itself, refuses them in identify and drops any event carrying one. A
+  stored external ID with either prefix is discarded, so that user is anonymous
+  until the next `identify()`, and queued events carrying one are dropped.
 * Going back to 0.1.1 sends the durations of events still queued as text
   holding a number of microseconds.
 

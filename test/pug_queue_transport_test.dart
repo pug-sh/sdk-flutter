@@ -170,70 +170,85 @@ void main() {
     },
   );
 
-  test(
-    'identify rejects the reserved cookieless- prefix without sending',
-    () async {
-      final transport = FakeTransport();
-      final storage = MemoryPugStorage();
-      final client = testClient(transport: transport, storage: storage);
+  for (final prefix in ['cookieless-', 'crawler-']) {
+    test(
+      'identify rejects the reserved $prefix prefix without sending',
+      () async {
+        final transport = FakeTransport();
+        final storage = MemoryPugStorage();
+        final client = testClient(transport: transport, storage: storage);
 
-      await expectLater(
-        client.identify('cookieless-abc'),
-        throwsA(isA<ArgumentError>()),
-      );
+        await expectLater(
+          client.identify('${prefix}abc'),
+          throwsA(
+            isA<ArgumentError>().having(
+              (error) => error.message,
+              'message',
+              contains('reserved "$prefix"'),
+            ),
+          ),
+        );
 
-      expect(transport.identifies, isEmpty);
-      expect(storage.getString('__pug_project_external_id__'), isNull);
-    },
-  );
+        expect(transport.identifies, isEmpty);
+        expect(storage.getString('__pug_project_external_id__'), isNull);
+      },
+    );
 
-  test(
-    'a stored external id with the reserved prefix is discarded on restore',
-    () async {
-      final storage =
-          MemoryPugStorage()
-            ..setString(
-              '__pug_project_profile__',
-              jsonEncode({
-                'anonymousId': 'anon-stored',
-                'externalId': 'cookieless-abc',
-              }),
-            )
-            ..setString('__pug_project_external_id__', 'cookieless-abc');
-      final logger = CapturingLogger();
-      final transport = FakeTransport();
-      final client = testClient(
-        storage: storage,
-        logger: logger,
-        transport: transport,
-      );
+    test(
+      'a stored external id with the reserved $prefix prefix is discarded on '
+      'restore',
+      () async {
+        final storage =
+            MemoryPugStorage()
+              ..setString(
+                '__pug_project_profile__',
+                jsonEncode({
+                  'anonymousId': 'anon-stored',
+                  'externalId': '${prefix}abc',
+                }),
+              )
+              ..setString('__pug_project_external_id__', '${prefix}abc');
+        final logger = CapturingLogger();
+        final transport = FakeTransport();
+        final client = testClient(
+          storage: storage,
+          logger: logger,
+          transport: transport,
+        );
 
-      client.track('after_restore');
+        client.track('after_restore');
 
-      expect(client.queue.peekUnlocked().last.distinctId, 'anon-stored');
-      expect(readProfile(storage), {'anonymousId': 'anon-stored'});
-      expect(storage.getString('__pug_project_external_id__'), isNull);
-      expect(logger.warnings, contains(contains('reserved "cookieless-"')));
+        expect(client.queue.peekUnlocked().last.distinctId, 'anon-stored');
+        expect(readProfile(storage), {'anonymousId': 'anon-stored'});
+        expect(storage.getString('__pug_project_external_id__'), isNull);
+        expect(logger.warnings, contains(contains('reserved "$prefix"')));
 
-      // The discarded id no longer counts, so the next identify is a first
-      // identify and carries the anonymous id for the backend merge.
-      await client.identify('user-1');
-      expect(transport.identifies.single.anonymousId, 'anon-stored');
-    },
-  );
+        // The discarded id no longer counts, so the next identify is a first
+        // identify and carries the anonymous id for the backend merge.
+        await client.identify('user-1');
+        expect(transport.identifies.single.anonymousId, 'anon-stored');
+      },
+    );
 
-  test('a reserved external id seeding a missing profile is discarded', () {
-    final storage =
-        MemoryPugStorage()
-          ..setString('__pug_project_external_id__', 'cookieless-abc');
-    final client = testClient(storage: storage);
+    test(
+      'a reserved $prefix external id seeding a missing profile is discarded',
+      () {
+        final storage =
+            MemoryPugStorage()
+              ..setString('__pug_project_external_id__', '${prefix}abc');
+        final client = testClient(storage: storage);
 
-    client.track('after_restore');
+        client.track('after_restore');
 
-    expect(client.queue.peekUnlocked().last.distinctId, startsWith('anon-'));
-    expect(readProfile(storage)['externalId'], isNull);
-    expect(storage.getString('__pug_project_external_id__'), isNull);
-  });
+        expect(
+          client.queue.peekUnlocked().last.distinctId,
+          startsWith('anon-'),
+        );
+        expect(readProfile(storage)['externalId'], isNull);
+        expect(storage.getString('__pug_project_external_id__'), isNull);
+      },
+    );
+  }
 
   test('a legitimate external id seeding a missing profile is restored', () {
     final storage =
@@ -256,6 +271,7 @@ void main() {
           jsonEncode([
             {...fakeEvent('stale').toJson(), 'distinctId': 'cookieless-abc'},
             fakeEvent('kept').toJson(),
+            {...fakeEvent('crawled').toJson(), 'distinctId': 'crawler-abc'},
           ]),
         );
     final logger = CapturingLogger();
@@ -267,7 +283,7 @@ void main() {
     );
 
     expect(queue.peekUnlocked().single.kind, 'kept');
-    expect(logger.warnings, contains(contains('discarded 1 queued events')));
+    expect(logger.warnings, contains(contains('discarded 2 queued events')));
   });
 
   test('a queued duration survives a restart', () {
