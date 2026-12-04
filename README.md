@@ -139,7 +139,7 @@ with `$` to keep them distinct from your properties:
 | `$platform` | `web` on Flutter web, otherwise the lowercase operating system reported by the target: `android`, `ios`, `macos`, `linux`, `windows`, and `fuchsia` today, with any other value passed through as-is. |
 | `$deviceType` | `tv`, `mobile`, or `desktop`. Omitted on web, where the host device is not detectable. Android TV reports `$platform: android` with `$deviceType: tv`, and an iOS app running on a Mac `$platform: ios` with `$deviceType: desktop` (device_info_plus 11.2.0 or later). |
 | `$os` | The operating system. Equals `$platform` on native targets. On web it is the browser's `navigator.userAgentData.platform`, such as `macOS` or `Windows`, as `@pug-sh/browser` reports it, and is omitted in browsers without user-agent client hints (Safari, Firefox). |
-| `$osVersion` | The operating system version, such as `14` on Android, `18.5` on iOS, `14.5` on macOS and `10.0.22631` on Windows. On Linux, the kernel release, such as `6.8.0-45-generic`. On web, the `platformVersion` client hint where the browser provides it. |
+| `$osVersion` | The operating system version, such as `14` on Android, `18.5` on iOS, `14.5` on macOS and `10.0.22631` on Windows. On Linux, the kernel release, such as `6.8.0-45-generic`. Where a native target's version can't be read, Dart's whole `Platform.operatingSystemVersion` line is sent instead. On web, the `platformVersion` client hint where the browser provides it. |
 | `$locale` | BCP 47 language tag, such as `en-US`. |
 | `$timezone` | IANA identifier, such as `Asia/Kolkata`. Falls back to the platform abbreviation when unavailable. |
 | `$screenWidth`, `$screenHeight`, `$screenScale` | Logical screen size and device pixel ratio. |

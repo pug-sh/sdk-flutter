@@ -144,8 +144,9 @@ class SystemPugAutoPropertyProvider implements PugAutoPropertyProvider {
         operatingSystem: operatingSystem,
       ),
       if (!kIsWeb) r'$os': operatingSystem,
-      // Fallback for desktop/failure; overridden below by the preloaded
-      // device-info value ($osVersion in _staticProperties) when available.
+      // Dart's whole version line, sent only when no clean version was
+      // preloaded: create() puts one in _staticProperties, which overrides
+      // this below.
       if (!kIsWeb) r'$osVersion': Platform.operatingSystemVersion,
       r'$locale': PlatformDispatcher.instance.locale.toLanguageTag(),
       // Fallback abbreviation (e.g. "CEST", locale-dependent); overridden by

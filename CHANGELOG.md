@@ -5,7 +5,8 @@
   it used to be the whole line Dart reports, such as
   `Version 14.5 (Build 23F79)` or `"Windows 10 Pro" 10.0 (Build 22631)`, and
   on Linux uname's name, release and build. Filters and breakdowns on the old
-  values match none of the new events.
+  values miss the new events, except any sent when the SDK could not read the
+  version, which still carry Dart's line.
 
 ## 0.2.0
 
