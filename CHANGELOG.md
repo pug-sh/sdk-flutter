@@ -1,3 +1,13 @@
+## Unreleased
+
+* **Breaking:** on macOS, Windows and Linux, `$osVersion` is the version alone,
+  such as `14.5`, `10.0.22631` or the kernel release `6.8.0-45-generic`, where
+  it used to be the whole line Dart reports, such as
+  `Version 14.5 (Build 23F79)` or `"Windows 10 Pro" 10.0 (Build 22631)`, and
+  on Linux uname's name, release and build. Filters and breakdowns on the old
+  values miss the new events, except any sent when the SDK could not read the
+  version, which still carry Dart's line.
+
 ## 0.2.0
 
 * **Breaking:** a `Duration` property, including the durations the typed
