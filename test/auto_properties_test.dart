@@ -162,6 +162,22 @@ void main() {
     },
   );
 
+  test("linux sends the kernel release, not uname's whole line", () async {
+    // What Dart's Platform.operatingSystemVersion reads on Linux, and what
+    // properties() sent as $osVersion before.
+    const uname =
+        'Linux 6.8.0-45-generic #45-Ubuntu SMP PREEMPT_DYNAMIC '
+        'Fri Aug 30 12:02:04 UTC 2024';
+    final props = await SystemPugAutoPropertyProvider.deviceProperties(
+      _ChannelSpy(),
+      isWeb: false,
+      operatingSystem: 'linux',
+      operatingSystemVersion: uname,
+    );
+
+    expect(props, {r'$osVersion': '6.8.0-45-generic'});
+  });
+
   test(
     'android auto-properties expose device fields but never the PII name',
     () {
@@ -353,6 +369,33 @@ void main() {
     }
   });
 
+  // Without these, properties() sends Dart's Platform.operatingSystemVersion,
+  // which reads `Version 14.5 (Build 23F79)` on macOS and
+  // `"Windows 10 Pro" 10.0 (Build 22631)` on Windows.
+  test('macos sends its version the way Apple writes it', () {
+    Object? osVersion(int patch) =>
+        SystemPugAutoPropertyProvider.macosProperties({
+          'modelName': 'MacBook Pro (14-inch, 2021)',
+          'majorVersion': 14,
+          'minorVersion': 5,
+          'patchVersion': patch,
+        })[r'$osVersion'];
+
+    expect(osVersion(0), '14.5');
+    expect(osVersion(1), '14.5.1');
+  });
+
+  test('windows sends major, minor and build as its version', () {
+    final props = SystemPugAutoPropertyProvider.windowsProperties(const {
+      'productName': 'Windows 11 Pro',
+      'majorVersion': 10,
+      'minorVersion': 0,
+      'buildNumber': 22631,
+    });
+
+    expect(props[r'$osVersion'], '10.0.22631');
+  });
+
   test('a missing os version is omitted, not sent empty', () {
     expect(
       SystemPugAutoPropertyProvider.appleProperties(const {'model': 'iPhone'}),
@@ -360,6 +403,20 @@ void main() {
     );
     expect(
       SystemPugAutoPropertyProvider.androidProperties(const {'model': 'Pixel'}),
+      isNot(contains(r'$osVersion')),
+    );
+    expect(
+      SystemPugAutoPropertyProvider.macosProperties(const {
+        'model': 'MacBookPro18,3',
+        'majorVersion': 14,
+      }),
+      isNot(contains(r'$osVersion')),
+    );
+    expect(
+      SystemPugAutoPropertyProvider.windowsProperties(const {
+        'productName': 'Windows 11 Pro',
+        'buildNumber': 22631,
+      }),
       isNot(contains(r'$osVersion')),
     );
   });

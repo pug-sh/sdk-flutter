@@ -36,6 +36,10 @@ const _televisionFeatures = {
   'android.hardware.type.television',
 };
 
+/// The release in Dart's Linux `Platform.operatingSystemVersion`, which joins
+/// uname's name, release and build with spaces. A release has none of its own.
+final _linuxRelease = RegExp(r'^Linux (\S+)');
+
 /// What `package_info_plus` reports for an adb install from Android 14 on: the
 /// shell that started it, since an adb install records no installer.
 const _adbInstallSource = 'com.android.shell';
@@ -88,6 +92,7 @@ class SystemPugAutoPropertyProvider implements PugAutoPropertyProvider {
           deviceInfo ?? DeviceInfoPlugin(),
           isWeb: kIsWeb,
           operatingSystem: kIsWeb ? '' : Platform.operatingSystem,
+          operatingSystemVersion: kIsWeb ? '' : Platform.operatingSystemVersion,
         ),
       );
     } catch (error) {
@@ -190,13 +195,15 @@ class SystemPugAutoPropertyProvider implements PugAutoPropertyProvider {
     };
   }
 
-  /// Takes [operatingSystem] rather than reading `Platform.isX` so the routing
-  /// is testable without platform channels.
+  /// Takes [operatingSystem] and [operatingSystemVersion] rather than reading
+  /// `Platform`, so the routing is testable on any host and without platform
+  /// channels.
   @visibleForTesting
   static Future<Map<String, Object?>> deviceProperties(
     DeviceInfoPlugin plugin, {
     required bool isWeb,
     required String operatingSystem,
+    String operatingSystemVersion = '',
   }) async {
     if (isWeb) {
       return const {};
@@ -208,10 +215,8 @@ class SystemPugAutoPropertyProvider implements PugAutoPropertyProvider {
         return appleProperties((await plugin.iosInfo).data);
       case 'macos':
         return macosProperties((await plugin.macOsInfo).data);
-      // device_info_plus's Linux info is os-release, which names the distro,
-      // not the hardware.
       case 'linux':
-        return const {};
+        return linuxProperties(operatingSystemVersion);
       case 'windows':
         return windowsProperties((await plugin.windowsInfo).data);
       default:
@@ -278,20 +283,48 @@ class SystemPugAutoPropertyProvider implements PugAutoPropertyProvider {
     };
   }
 
+  /// Sends the kernel release, as `uname -r` prints it (`6.8.0-45-generic`),
+  /// read from Dart's [Platform.operatingSystemVersion], which on Linux is
+  /// uname's name, release and build together (`Linux 6.8.0-45-generic
+  /// #45-Ubuntu SMP PREEMPT_DYNAMIC ...`). Sends no device fields:
+  /// device_info_plus's Linux info is os-release, which names the distro, not
+  /// the hardware, and has no kernel version.
+  @visibleForTesting
+  static Map<String, Object?> linuxProperties(String operatingSystemVersion) {
+    final release = _linuxRelease.firstMatch(operatingSystemVersion)?.group(1);
+    return {if (release != null) r'$osVersion': release};
+  }
+
   /// Sends no `$deviceManufacturer`: Windows exposes no manufacturer, and its
   /// host-identity fields (computerName, userName, registeredOwner) are all
-  /// user-set PII.
+  /// user-set PII. Sends the version as major, minor and build (`10.0.22631`),
+  /// where Dart's reads `"Windows 10 Pro" 10.0 (Build 22631)`. Windows 11
+  /// reports 10.0 too; its builds start at 22000.
   @visibleForTesting
   static Map<String, Object?> windowsProperties(Map<String, dynamic> data) {
-    return {r'$deviceModel': data['productName']?.toString() ?? ''};
+    final major = data['majorVersion'];
+    final minor = data['minorVersion'];
+    final build = data['buildNumber'];
+    return {
+      if (major is int && minor is int && build is int)
+        r'$osVersion': '$major.$minor.$build',
+      r'$deviceModel': data['productName']?.toString() ?? '',
+    };
   }
 
   /// Keeps the marketing name, unlike iOS: the server names devices only on
-  /// Android and iOS events.
+  /// Android and iOS events. Sends the version as Apple writes it, with the
+  /// patch only when it isn't 0 (`14.5`, `14.5.1`), as iOS's `systemVersion`
+  /// does, where Dart's reads `Version 14.5 (Build 23F79)`.
   @visibleForTesting
   static Map<String, Object?> macosProperties(Map<String, dynamic> data) {
     final modelName = data['modelName']?.toString() ?? '';
+    final major = data['majorVersion'];
+    final minor = data['minorVersion'];
+    final patch = data['patchVersion'];
     return {
+      if (major is int && minor is int && patch is int)
+        r'$osVersion': [major, minor, if (patch != 0) patch].join('.'),
       r'$deviceManufacturer': 'Apple',
       r'$deviceModel':
           modelName.isNotEmpty && modelName != _unknownMacModel
