@@ -7,6 +7,25 @@
   on Linux uname's name, release and build. Filters and breakdowns on the old
   values miss the new events, except any sent when the SDK could not read the
   version, which still carry Dart's line.
+* **Breaking:** `PugTransport` gains `hello(HelloRequest)`, which a custom
+  transport must implement: return the server's answer, or throw a
+  `PugTransportException` with code `unimplemented` when the server answers
+  404. `HelloRequest`, `HelloResponse`, `HelloPackage` and `HelloStatus` are
+  new.
+* The SDK asks the server's `Hello` after `start()`, without the API key, and
+  sends events and `identify` only while the answer lets them run. Against a
+  server too old for this release it keeps them, events on the device and the
+  latest `identify` in memory, and logs why once, with
+  `https://compat.pugs.dev/#sdk-flutter`. With the default logger, that error
+  also goes to `debugPrint`.
+* `Pug.destroy()` keeps queued events on the device while the server can't
+  take them yet, or before its first answer, where it used to discard them;
+  the next `Pug.init()` sends them.
+* In dry run, `Pug.identify()` is no longer sent, as nothing else is.
+* A self-hosted server, and its workers, must first be upgraded to a release
+  that serves `Hello`, with `/public.protocol.v1.ProtocolService/` routed to it
+  like the other API paths. Against an older server this release holds every
+  event and identify.
 
 ## 0.2.0
 
@@ -16,7 +35,8 @@
   summed, averaged and compared. It used to be sent as text, such as `"90.5s"`,
   rounded to the millisecond, so filters and charts on that text do not match
   the new events. A `Duration` trait in `Pug.identify` is sent as a number of
-  seconds, and a duration beyond ±10,000 years is dropped with a warning.
+  seconds, and a duration beyond 10,000 years either way is dropped with a
+  warning.
 * A self-hosted server and events worker must be at pug v0.0.65 or later
   first: an older server drops the events that carry a duration (before
   v0.0.55, their whole batch), and an older events worker sends every batch

@@ -34,6 +34,23 @@ dependencies:
   pug_flutter: ^0.2.0
 ```
 
+### Upgrading to 0.3.0
+
+- Every send now waits for the server's `Hello` to say it may go out (see
+  [Server Compatibility](#server-compatibility)). The hosted service serves
+  `Hello`, so nothing changes there.
+- A self-hosted server, and its workers, must first be upgraded to a release
+  that serves `Hello`, with `/public.protocol.v1.ProtocolService/` routed to
+  it. Against an older server this release holds every event and identify, and
+  logs why.
+- A custom `PugTransport` must implement `hello`, as
+  [Custom Transport Or Storage](#custom-transport-or-storage) shows.
+- `Pug.destroy()` keeps queued events on the device while the server can't take
+  them yet, or before its first answer, and the next `Pug.init()` sends them,
+  where it used to discard them. With events running, it discards what it
+  could not send, as before.
+- In dry run, `Pug.identify()` is no longer sent, as nothing else is.
+
 ## Initialize
 
 ```dart
@@ -402,6 +419,52 @@ Pug.track.notificationClicked(
 );
 ```
 
+## Server Compatibility
+
+Once it has started, the SDK asks the server which API versions it serves: one
+small `Hello` request, without the API key, to the same endpoint as events. No
+call waits for the answer, but nothing is sent until it says it may be. The
+answer is kept in memory only, so each launch asks again. Against a server too
+old for this release, the SDK holds what it would otherwise lose, rather than
+send what the server would drop:
+
+- Events stay queued, up to `BatchConfig.maxQueueSize` (1000 by default; past
+  that the oldest are dropped), and are sent once the server is upgraded. Like
+  any undelivered event, they are kept on the device and survive restarts and
+  `Pug.destroy()`, unless you pass `storage: MemoryPugStorage()`.
+- `Pug.identify()` keeps only the latest call, in memory, and sends it when the
+  hold ends; its future completes at once.
+- An error in the log says why, once, with a link to what to do about it. The
+  default logger prints nothing, so it also goes to `debugPrint`:
+
+  ```text
+  [Pug][error] holding events: this server doesn't answer Hello, so it is older than sdk-flutter 0.3.0 supports. They are kept (up to 1000) and sent once the server is upgraded. https://compat.pugs.dev/#sdk-flutter
+  ```
+
+  Once the server catches up, a debug message says so and everything held goes
+  out: `the server now serves sdk.events.v1 minor 1; sending held events.` A
+  server that deprecates a version this release speaks gets a warning, once,
+  saying to upgrade the SDK.
+
+With no answer yet, a server that can't be reached is asked again after 5
+seconds, then less often, up to every 5 minutes; the first failure is a
+warning, and the rest are debug messages until it answers. While holding, the
+SDK asks again every 5 minutes, and at once when the app comes to the
+foreground. Otherwise it refreshes the answer on the first send or `identify`
+after an hour, and whenever the server answers one with `unimplemented`.
+Nothing asks while tracking consent is denied, or in dry run.
+
+**Self-hosted:** upgrade your pug server, and its workers with it, to a release
+that serves `Hello` before moving to pug_flutter 0.3.0 or later. Route
+`/public.protocol.v1.ProtocolService/` to the server like the other API paths:
+a proxy that answers 404 there makes a current server look older than `Hello`,
+and the SDK holds everything. To check, this should answer with JSON listing
+the server's packages:
+
+```sh
+curl 'https://pug.example.com/public.protocol.v1.ProtocolService/Hello?connect=v1&encoding=json&message=%7B%7D'
+```
+
 ## Custom HTTP Client
 
 By default the SDK sends through `package:http`'s default client, which is `dart:io`'s `HttpClient` on Android, iOS, and desktop, and the browser's on web. To send through the platform's own networking stack instead, or through a client your app already configures, pass any `package:http` `Client` as `httpClient`:
@@ -422,7 +485,12 @@ On Android, `CronetClient.defaultCronetEngine()` from `cronet_http` does the sam
 
 ## Custom Transport Or Storage
 
-Use a custom transport in tests or when embedding the SDK in a constrained runtime:
+Use a custom transport in tests or when embedding the SDK in a constrained
+runtime. It also answers for the server's `Hello` (see
+[Server Compatibility](#server-compatibility)): return the server's answer, or
+throw a `PugTransportException` with code `unimplemented` when the server
+answers 404, which holds everything. A test transport can serve every package
+it is asked about:
 
 ```dart
 class TestTransport implements PugTransport {
@@ -440,6 +508,14 @@ class TestTransport implements PugTransport {
 
   @override
   Future<void> identify(IdentifyRequest request) async {}
+
+  @override
+  Future<HelloResponse> hello(HelloRequest request) async => HelloResponse(
+    packages: [
+      for (final MapEntry(key: name, value: minor) in request.requires.entries)
+        HelloPackage(name: name, minor: minor, status: HelloStatus.served),
+    ],
+  );
 }
 
 await Pug.init(
