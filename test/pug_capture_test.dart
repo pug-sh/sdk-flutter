@@ -41,6 +41,8 @@ void main() {
     expect(client.queue.peekUnlocked().map((event) => event.kind), [
       'app_open',
     ]);
+    // Hello's first answer lets the queue go, app_open with it.
+    await helloAnswered();
 
     binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await Future<void>.delayed(Duration.zero);
@@ -100,7 +102,7 @@ void main() {
     client.notifyRouteChanged(null, '/home');
 
     // screen_view requires a non-empty screenName, so the null route emits
-    // nothing — but route state moved on, so later events carry no $url.
+    // nothing, but route state moved on, so later events carry no $url.
     expect(client.queue.peekUnlocked().map((event) => event.kind), [
       'screen_view',
     ]);
@@ -114,7 +116,7 @@ void main() {
     final client = testClient(autoPageViews: true);
 
     // screen_view carries a required screen_name (proto), so an empty route
-    // name must emit nothing — otherwise the server permanently rejects the
+    // name must emit nothing: otherwise the server permanently rejects the
     // event and it is silently dropped. Guards the `url.isNotEmpty` check.
     client.notifyRouteChanged('', null);
 
@@ -124,7 +126,7 @@ void main() {
   test('desktop route changes update state without emitting a navigation '
       'event', () async {
     // screen_view is limited to iOS/Android and page_view is web-only, so a
-    // desktop route change emits no navigation event — but route state still
+    // desktop route change emits no navigation event, but route state still
     // moves on for the $url/$referrer auto-properties on later events.
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -148,7 +150,7 @@ void main() {
     client.notifyRouteChanged('/home', null);
     client.notifyRouteChanged('/settings', '/home');
 
-    // Desktop has no navigation kind in the schema, so nothing is emitted — but
+    // Desktop has no navigation kind in the schema, so nothing is emitted, but
     // we log once (not per route change) so a developer who wired the observer
     // isn't left wondering why no navigation events ever appear.
     expect(client.queue.peekUnlocked(), isEmpty);
@@ -199,6 +201,7 @@ void main() {
     () async {
       final transport = FakeTransport();
       final client = testClient(transport: transport);
+      await helloAnswered();
       await client.identify('user-1');
       await client.subscribePush(
         FakePushProvider(),
@@ -238,6 +241,7 @@ void main() {
     () async {
       final transport = FakeTransport();
       final client = testClient(transport: transport);
+      await helloAnswered();
       client.trackNotificationOpened({
         'nested': {'drop': true},
         'ok': 'yes',
@@ -404,6 +408,7 @@ void main() {
   test('notification received and dismissed are sent immediately', () async {
     final transport = FakeTransport();
     final client = testClient(transport: transport);
+    await helloAnswered();
 
     client.trackNotificationReceived({'campaignId': 'c1'});
     client.trackNotificationDismissed({'campaignId': 'c1'});
@@ -425,6 +430,7 @@ void main() {
   test('all notification helpers default an unusable campaignId', () async {
     final transport = FakeTransport();
     final client = testClient(transport: transport);
+    await helloAnswered();
 
     // The notification_* schemas require a non-empty campaign_id; without the
     // fallback the server rejects these events (a permanent, silent drop).

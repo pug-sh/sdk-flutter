@@ -63,6 +63,7 @@ void main() {
       final ids = SequenceIds();
       final storage = MemoryPugStorage();
       final client = testClient(ids: ids, storage: storage);
+      await helloAnswered();
 
       client.track('before');
       final anonBefore = client.queue.peekUnlocked().last.distinctId;
@@ -97,6 +98,7 @@ void main() {
     () async {
       final transport = FakeTransport();
       final client = testClient(transport: transport);
+      await helloAnswered();
 
       await client.identify('user-1', traits: {'plan': 'pro'});
       await client.identify('user-2');
@@ -272,6 +274,7 @@ void main() {
     test('identify accepts $id, which has no reserved prefix', () async {
       final transport = FakeTransport();
       final client = testClient(transport: transport);
+      await helloAnswered();
 
       await client.identify(id);
       client.track('identified');
@@ -356,6 +359,7 @@ void main() {
               permanent: false,
             );
       final transientClient = testClient(transport: transient);
+      await helloAnswered();
       transientClient.track('one');
       await transientClient.flush();
       expect(transientClient.queue.peekUnlocked().single.kind, 'one');
@@ -364,6 +368,7 @@ void main() {
           FakeTransport()
             ..batchError = const PugTransportException('drop', permanent: true);
       final permanentClient = testClient(transport: permanent);
+      await helloAnswered();
       permanentClient.track('one');
       await permanentClient.flush();
       expect(permanentClient.queue.peekUnlocked(), isEmpty);
@@ -376,6 +381,7 @@ void main() {
       final queuedTransport =
           FakeTransport()..batchFailure = StateError('poison batch');
       final queuedClient = testClient(transport: queuedTransport);
+      await helloAnswered();
       queuedClient.track('one');
       await queuedClient.flush();
       expect(queuedClient.queue.peekUnlocked(), isEmpty);
@@ -383,6 +389,7 @@ void main() {
       final immediateTransport =
           FakeTransport()..sendFailure = StateError('poison immediate');
       final immediateClient = testClient(transport: immediateTransport);
+      await helloAnswered();
       immediateClient.track(
         'one',
         options: const TrackOptions(immediate: true),
@@ -658,7 +665,11 @@ void main() {
           projectId: 'project',
           options: PugOptions(
             apiKey: 'key',
-            httpClient: MockClient((_) async {
+            httpClient: MockClient((request) async {
+              final hello = answerHello(request);
+              if (hello != null) {
+                return hello;
+              }
               requests += 1;
               return report(
                 eventspb.BatchCreateResponse(
@@ -677,6 +688,7 @@ void main() {
         );
         await client.start();
         addTearDown(client.destroy);
+        await helloAnswered();
 
         client.track('signup');
         await client.flush();

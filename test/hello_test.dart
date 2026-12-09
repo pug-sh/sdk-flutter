@@ -874,21 +874,6 @@ class StubHelloTransport extends FakeTransport {
   }
 }
 
-class FixedRandom implements Random {
-  FixedRandom([this.value = 0.5]);
-
-  final double value;
-
-  @override
-  double nextDouble() => value;
-
-  @override
-  int nextInt(int max) => 0;
-
-  @override
-  bool nextBool() => false;
-}
-
 const PugTransportException unimplemented = PugTransportException(
   'scripted',
   code: 'unimplemented',

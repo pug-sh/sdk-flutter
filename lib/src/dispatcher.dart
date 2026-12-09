@@ -65,6 +65,9 @@ class EventDispatcher {
 
   PugEventQueue get queue => _queue;
 
+  /// Whether a batch waits for the gate to settle again.
+  bool get parked => _parked;
+
   /// Counts locked events too: a batch that is in flight when `destroy()` runs
   /// is still undelivered, and reporting only [PugEventQueue.size] would make
   /// the discarded-events warning miss exactly that case.

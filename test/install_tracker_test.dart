@@ -52,11 +52,13 @@ void main() {
 
     test('app_update carries no install source', () async {
       final storage = MemoryPugStorage();
-      await launch(
+      final first = launch(
         storage: storage,
         appVersion: '1.0.0',
         installSource: 'com.android.vending',
-      ).flush();
+      );
+      await helloAnswered();
+      await first.flush();
       final updated = launch(
         storage: storage,
         appVersion: '1.1.0',
@@ -72,7 +74,9 @@ void main() {
       final storage = MemoryPugStorage();
       // Drained first: the replacement client adopts the persisted queue, so
       // the install from launch one would otherwise still be sitting in it.
-      await launch(storage: storage, appVersion: '1.0.0').flush();
+      final first = launch(storage: storage, appVersion: '1.0.0');
+      await helloAnswered();
+      await first.flush();
       final relaunch = launch(storage: storage, appVersion: '1.0.0');
 
       expect(relaunch.queue.peekUnlocked(), isEmpty);
@@ -82,7 +86,9 @@ void main() {
       'a version change emits app_update with the previous version',
       () async {
         final storage = MemoryPugStorage();
-        await launch(storage: storage, appVersion: '1.0.0').flush();
+        final first = launch(storage: storage, appVersion: '1.0.0');
+        await helloAnswered();
+        await first.flush();
         final updated = launch(storage: storage, appVersion: '1.1.0');
 
         final events = updated.queue.peekUnlocked();

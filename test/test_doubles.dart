@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
@@ -180,16 +181,37 @@ class FakeGate implements Gate {
   }
 }
 
-/// fakeAsync's elapsed time, so a timer that fires mid-elapse reads its own
-/// time.
+/// fakeAsync's elapsed time, after [start], so a timer that fires mid-elapse
+/// reads its own time.
 class AsyncClock implements PugClock {
-  AsyncClock(this._async);
+  AsyncClock(this._async, [this._start = 0]);
 
   final FakeAsync _async;
+  final int _start;
 
   @override
-  int nowMillis() => _async.elapsed.inMilliseconds;
+  int nowMillis() => _start + _async.elapsed.inMilliseconds;
 }
+
+class FixedRandom implements Random {
+  FixedRandom([this.value = 0.5]);
+
+  final double value;
+
+  @override
+  double nextDouble() => value;
+
+  @override
+  int nextInt(int max) => 0;
+
+  @override
+  bool nextBool() => false;
+}
+
+/// Lets a client's first Hello answer land before the test acts: until it
+/// does, events hold and an identify is kept. [FakeTransport] answers at once,
+/// so one turn of the event loop is enough.
+Future<void> helloAnswered() => Future<void>.delayed(Duration.zero);
 
 /// What a future completed with, once it has.
 class Tracked<T> {

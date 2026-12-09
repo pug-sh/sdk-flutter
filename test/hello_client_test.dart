@@ -1,0 +1,843 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pug_flutter/pug_flutter.dart';
+import 'package:pug_flutter/src/connect_transport.dart';
+
+import 'test_support.dart';
+
+const int hour = 3600000;
+const int holdRecheckMs = 300000;
+const String parked =
+    'Pug batch send failed; it will be retried once Hello is asked again.';
+
+void main() {
+  clientTest('asks Hello once state is restored, without blocking calls', (
+    rig,
+  ) {
+    rig.holdNextHello();
+    final client = rig.client(maxSize: 1);
+
+    client.track('a');
+    rig.runCurrent();
+
+    expect(rig.transport.hellos, hasLength(1));
+    // The call returned while Hello was in flight, and its event waits in the
+    // queue.
+    expect(rig.transport.sends, isEmpty);
+    expect(rig.stored(), ['a']);
+  });
+
+  clientTest("events wait for Hello's first answer, then go", (rig) {
+    final held = rig.holdNextHello();
+    final client = rig.client();
+
+    client
+      ..track('a')
+      ..track('b', options: const TrackOptions(immediate: true));
+    rig.advance(hour);
+    expect(rig.transport.sends, isEmpty);
+    held.complete(servingAll());
+    rig.runCurrent();
+
+    expect(rig.transport.sends, [
+      ['a', 'b'],
+    ]);
+  });
+
+  clientTest(
+    'consent denied at launch sends no Hello, and opting in asks at once',
+    (rig) {
+      final client = rig.client(consent: TrackingConsent.denied);
+
+      client.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      rig.advance(hour);
+      expect(rig.transport.hellos, isEmpty);
+      client.optInTracking();
+      rig.runCurrent();
+
+      expect(rig.transport.hellos, hasLength(1));
+    },
+  );
+
+  clientTest('dryRun sends no Hello', (rig) {
+    final client = rig.client(dryRun: true);
+
+    client.track('a');
+    unawaited(client.identify('user-1'));
+    client
+      ..optOutTracking()
+      ..optInTracking()
+      ..didChangeAppLifecycleState(AppLifecycleState.resumed);
+    rig.advance(hour);
+
+    expect(rig.transport.hellos, isEmpty);
+    // Nor identify: dryRun sends nothing.
+    expect(rig.transport.identifyAttempts, isEmpty);
+    expect(
+      rig.logger.debugs,
+      contains('Pug dry run: identify() was not sent.'),
+    );
+  });
+
+  clientTest(
+    'opting out pauses Hello, with no re-check and no foreground ask',
+    (rig) {
+      rig.answerNextHello(eventsHold());
+      final client = rig.client();
+      rig.runCurrent();
+
+      client.optOutTracking();
+      rig
+        ..runCurrent()
+        ..advance(hour);
+      client.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      rig.runCurrent();
+
+      expect(rig.transport.hellos, hasLength(1));
+    },
+  );
+
+  clientTest('keeps the latest identify while identify holds, and sends it '
+      'when the hold ends', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+
+    final first = track(client.identify('user-1'));
+    final second = track(
+      client.identify('user-2', traits: const {'plan': 'pro'}),
+    );
+    rig.runCurrent();
+    expect(rig.transport.identifyAttempts, isEmpty);
+    // Kept, each call completed at once.
+    expect([first.done, second.done], [true, true]);
+    // The hold's re-check finds identify served.
+    rig.advance(holdRecheckMs);
+
+    final sent = rig.transport.identifyAttempts.single;
+    expect(sent.externalId, 'user-2');
+    expect(sent.traits['plan']?.value, 'pro');
+    expect(sent.anonymousId, isNotNull);
+    expect(rig.externalId(), 'user-2');
+  });
+
+  clientTest('reset drops a kept identify', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+    client.reset();
+    rig.advance(holdRecheckMs);
+
+    expect(rig.transport.identifyAttempts, isEmpty);
+    expect(
+      rig.logger.debugs,
+      contains(
+        'Pug identify() was dropped: reset() ran while it waited for the '
+        'server.',
+      ),
+    );
+  });
+
+  clientTest('opting out drops a kept identify', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+    client
+      ..optOutTracking()
+      ..optInTracking();
+    rig.advance(holdRecheckMs);
+
+    expect(rig.transport.identifyAttempts, isEmpty);
+    expect(
+      rig.logger.debugs,
+      contains(
+        'Pug identify() was dropped: tracking consent was denied while it '
+        'waited for the server.',
+      ),
+    );
+  });
+
+  clientTest('destroy drops a kept identify', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+
+    expect(destroyed.done, isTrue);
+    expect(rig.transport.identifyAttempts, isEmpty);
+    expect(
+      rig.logger.debugs,
+      contains(
+        'Pug identify() was dropped: destroy() ran while it waited for the '
+        'server.',
+      ),
+    );
+  });
+
+  clientTest(
+    'an identify answered unimplemented is kept when the re-ask holds',
+    (rig) {
+      final client = rig.client();
+      rig.runCurrent();
+      rig.transport.failNextIdentify.add('unimplemented');
+      rig.answerNextHello(identifyHolds());
+
+      final call = track(client.identify('user-1'));
+      rig.runCurrent();
+      expect(rig.transport.identifyAttempts, hasLength(1));
+      // Kept, the call completed without failing; the hold is the gate's to
+      // log.
+      expect(call.done, isTrue);
+      expect(rig.identifyFailures(), isEmpty);
+      rig.advance(holdRecheckMs);
+
+      expect(rig.transport.identifyAttempts, hasLength(2));
+      expect(rig.externalId(), 'user-1');
+    },
+  );
+
+  clientTest('an identify answered unimplemented whose re-ask fails is kept', (
+    rig,
+  ) {
+    final client = rig.client();
+    rig.runCurrent();
+    rig.transport.failNextIdentify.add('unimplemented');
+    rig.failNextHello('unavailable');
+
+    final call = track(client.identify('user-1'));
+    rig.runCurrent();
+    expect(rig.transport.identifyAttempts, hasLength(1));
+    expect(call.done, isTrue);
+    expect(rig.logger.errors, isEmpty);
+    // No fresh answer decides nothing: it goes again once Hello next
+    // settles, on its failure backoff.
+    rig.advance(5000);
+
+    expect(rig.transport.identifyAttempts, hasLength(2));
+    expect(rig.externalId(), 'user-1');
+  });
+
+  clientTest(
+    'an identify answered unimplemented gives way to a newer identify',
+    (rig) {
+      final client = rig.client();
+      rig.runCurrent();
+      rig.transport.failNextIdentify.add('unimplemented');
+      final held = rig.holdNextHello();
+
+      final first = track(client.identify('user-1'));
+      rig.runCurrent();
+      // The re-ask is in flight, on an answer that still lets identify run:
+      // the newer call goes out.
+      final second = track(client.identify('user-2'));
+      rig.runCurrent();
+      held.complete(identifyHolds());
+      rig.advance(holdRecheckMs);
+
+      // The older call is never sent after the newer one, and giving way is
+      // no failure.
+      expect(rig.identifiedIds(), ['user-1', 'user-2']);
+      expect(rig.externalId(), 'user-2');
+      expect([first.done, second.done], [true, true]);
+      expect(rig.identifyFailures(), isEmpty);
+    },
+  );
+
+  clientTest('a reset during the re-ask of an identify answered unimplemented '
+      'drops it', (rig) {
+    final client = rig.client();
+    rig.runCurrent();
+    rig.transport.failNextIdentify.add('unimplemented');
+    final held = rig.holdNextHello();
+
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+    client.reset();
+    rig.runCurrent();
+    held.complete(identifyHolds());
+    rig.advance(holdRecheckMs);
+
+    expect(rig.transport.identifyAttempts, hasLength(1));
+    expect(
+      rig.logger.debugs,
+      contains(
+        'Pug identify() finished after the identity was reset; it was not '
+        'applied.',
+      ),
+    );
+  });
+
+  clientTest('an opt-out during the re-ask of an identify answered '
+      'unimplemented drops it', (rig) {
+    final client = rig.client();
+    rig.runCurrent();
+    rig.transport.failNextIdentify.add('unimplemented');
+    final held = rig.holdNextHello();
+
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+    client.optOutTracking();
+    held.complete(identifyHolds());
+    rig.runCurrent();
+    // Consent again, and the gate's next answers, find nothing to send.
+    client.optInTracking();
+    rig.advance(holdRecheckMs);
+
+    expect(rig.transport.identifyAttempts, hasLength(1));
+    expect(
+      rig.logger.debugs,
+      contains(
+        'Pug identify() finished after tracking consent was denied; it was '
+        'not applied.',
+      ),
+    );
+  });
+
+  clientTest('a kept identify gives way to a newer one that goes out', (rig) {
+    final client = rig.client();
+    rig.runCurrent();
+    rig.transport.failNextIdentify.add('unimplemented');
+    rig.failNextHello('unavailable');
+
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+    // Kept with no fresh answer; the last answer still lets identify run, so
+    // the next call goes out.
+    unawaited(client.identify('user-2'));
+    rig
+      ..runCurrent()
+      ..advance(5000);
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    expect(rig.externalId(), 'user-2');
+    expect(rig.logger.errors, isEmpty);
+  });
+
+  clientTest('a kept identify goes once, however often Hello settles after', (
+    rig,
+  ) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+    unawaited(client.identify('user-1'));
+    rig
+      ..runCurrent()
+      ..advance(holdRecheckMs);
+    expect(rig.transport.identifyAttempts, hasLength(1));
+
+    // An hour on, the next event refreshes the answer, and Hello settles
+    // again.
+    rig.advance(hour);
+    client.track('a');
+    rig.runCurrent();
+
+    expect(rig.transport.hellos, hasLength(3));
+    expect(rig.transport.identifyAttempts, hasLength(1));
+  });
+
+  clientTest('an identify answered unimplemented while identify still runs '
+      'fails, as before', (rig) {
+    final client = rig.client();
+    rig.runCurrent();
+    rig.transport.failNextIdentify.add('unimplemented');
+
+    Object? failure;
+    unawaited(
+      client.identify('user-1').catchError((Object error) {
+        failure = error;
+      }),
+    );
+    rig.runCurrent();
+
+    // The re-ask finds identify still served: the server refused this call.
+    expect(rig.transport.hellos, hasLength(2));
+    expect(
+      failure,
+      isA<PugTransportException>().having(
+        (error) => error.code,
+        'code',
+        'unimplemented',
+      ),
+    );
+    expect(rig.externalId(), isNull);
+  });
+
+  clientTest('a batch answered unimplemented whose re-ask fails is kept', (
+    rig,
+  ) {
+    final client = rig.client(maxSize: 1);
+    rig.runCurrent();
+    rig.transport.failEveryBatch = 'unimplemented';
+    for (var i = 0; i < 7; i += 1) {
+      rig.failNextHello('unavailable');
+    }
+
+    client.track('a');
+    rig.advance(105000);
+
+    // The batch goes again each time Hello settles, never at once. Each round
+    // counts two failed asks, the scheduled one and the immediate re-ask, so
+    // the gaps grow fourfold: 5 s, 20 s, 80 s.
+    expect(rig.transport.batchTimes, [0, 5000, 25000, 105000]);
+    expect(rig.stored(), ['a']);
+    expect(rig.logger.errors, isEmpty);
+    expect(rig.logger.warnings, [parked, parked, parked, parked]);
+  });
+
+  clientTest('a batch answered unimplemented while destroy drains is kept for '
+      'the next launch', (rig) {
+    final client = rig.client();
+    rig.runCurrent();
+    rig.transport.failNextBatch.add('unimplemented');
+    client.track('a');
+    rig.runCurrent();
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+
+    // Destroy asks Hello nothing more, so the re-ask brings no answer and the
+    // batch stays.
+    expect(destroyed.done, isTrue);
+    expect(rig.transport.hellos, hasLength(1));
+    expect(rig.stored(), ['a']);
+  });
+
+  clientTest('destroy before the first answer keeps events on disk', (rig) {
+    final client = rig.client();
+    client.track('a');
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+
+    // destroy ignores the answer in flight, so nothing decides the final
+    // flush: the events wait.
+    expect(destroyed.done, isTrue);
+    expect(rig.transport.sends, isEmpty);
+    expect(rig.stored(), ['a']);
+  });
+
+  clientTest('destroy during a re-ask whose Hello hangs does not wait for it', (
+    rig,
+  ) {
+    final client = rig.client();
+    rig.runCurrent();
+    rig.transport.failNextBatch.add('unimplemented');
+    rig.holdNextHello();
+    client.track('a');
+    unawaited(client.flush());
+    rig.runCurrent();
+    expect(rig.transport.hellos, hasLength(2));
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+
+    // Destroy ends the hanging ask: the re-ask brings no answer, and the
+    // batch stays for the next launch.
+    expect(destroyed.done, isTrue);
+    expect(rig.stored(), ['a']);
+  });
+
+  clientTest('destroy while events hold keeps them stored and does not wait '
+      'for Hello', (rig) {
+    final held = rig.holdNextHello();
+    final client = rig.client();
+    client.track('a');
+    rig.runCurrent();
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+    expect(destroyed.done, isTrue);
+    expect(rig.stored(), ['a']);
+    expect(rig.transport.sends, isEmpty);
+    held.complete(servingAll());
+
+    // The next launch sends them.
+    rig
+      ..client()
+      ..runCurrent();
+    expect(rig.transport.sends, [
+      ['a'],
+    ]);
+  });
+
+  clientTest('destroy keeps a held queue and purges a running one', (rig) {
+    // Held: the events wait on the device, and nothing says they were
+    // discarded.
+    rig.answerNextHello(eventsHold());
+    final held = rig.client();
+    rig.runCurrent();
+    held.track('a');
+    final first = track(held.destroy());
+    rig.runCurrent();
+    expect(first.done, isTrue);
+    expect(rig.stored(), ['a']);
+    expect(rig.logger.warnings, isEmpty);
+    expect(
+      rig.logger.debugs,
+      contains(
+        'Pug.destroy kept 1 queued event(s) the server cannot take yet; they '
+        'wait for the next init().',
+      ),
+    );
+
+    // Running: the final flush sends what it can, and the rest is purged as
+    // before.
+    final running = rig.client();
+    rig.runCurrent();
+    expect(rig.transport.sends, [
+      ['a'],
+    ]);
+    rig.transport.failEveryBatch = 'unavailable';
+    running.track('b');
+    final second = track(running.destroy());
+    rig.runCurrent();
+
+    expect(second.done, isTrue);
+    expect(rig.stored(), isEmpty);
+    expect(
+      rig.logger.warnings,
+      contains(
+        'Pug.destroy discarded 1 undelivered event(s) that could not be '
+        'flushed.',
+      ),
+    );
+  });
+
+  clientTest('after destroy, nothing is asked or sent, however long time '
+      'runs', (rig) {
+    final client = rig.client();
+    // Hello answers first, so events run: one batch goes, and stays in
+    // flight.
+    rig.runCurrent();
+    final inFlight = rig.transport.holdNextBatch = Completer<void>();
+    client.track('a');
+    unawaited(client.flush());
+    rig.runCurrent();
+    // An hour on, the next event refreshes the answer, which now holds
+    // events: the re-check falls due 5 minutes on.
+    rig
+      ..advance(hour)
+      ..answerNextHello(eventsHold());
+    client.track('b');
+    rig.runCurrent();
+    expect(rig.transport.hellos, hasLength(2));
+    expect(rig.transport.sends, hasLength(1));
+
+    // Destroyed 5 s before the re-check, so it falls due while destroy waits
+    // for the batch in flight.
+    rig.advance(holdRecheckMs - 5000);
+    final destroyed = track(client.destroy());
+    rig.advance(10000);
+    expect(destroyed.done, isFalse);
+    // The call finishes, failing as a dropped connection does.
+    inFlight.completeError(
+      const PugTransportException('scripted', code: 'unavailable'),
+    );
+    rig.runCurrent();
+    expect(destroyed.done, isTrue);
+    // Past the hourly refresh and the longest backoff.
+    rig.advance(2 * hour);
+
+    expect(rig.transport.hellos, hasLength(2));
+    expect(rig.transport.sends, hasLength(1));
+    expect(rig.transport.identifyAttempts, isEmpty);
+  });
+
+  clientTest('destroy with nothing queued logs no hold', (rig) {
+    rig.answerNextHello(eventsHold());
+    final client = rig.client();
+    rig.runCurrent();
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+
+    // The gate is consulted only with events to send or keep.
+    expect(destroyed.done, isTrue);
+    expect(rig.logger.errors, isEmpty);
+  });
+
+  clientTest('opting in after destroy asks Hello nothing', (rig) {
+    final client = rig.client();
+    rig.runCurrent();
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+    expect(destroyed.done, isTrue);
+
+    client
+      ..optOutTracking()
+      ..optInTracking();
+    rig.advance(hour);
+
+    expect(rig.transport.hellos, hasLength(1));
+  });
+
+  clientTest('a kept identify that fails when it goes out is logged', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+    rig.transport.failNextIdentify.add('unavailable');
+
+    // The hold's re-check finds identify served, and the kept call goes.
+    rig.advance(holdRecheckMs);
+
+    expect(rig.transport.identifyAttempts, hasLength(1));
+    expect(rig.identifyFailures(), ['Pug identify failed.']);
+    expect(rig.externalId(), isNull);
+  });
+
+  clientTest(
+    'prints each hold once with the default logger, never with a custom one',
+    (rig) {
+      final printed = <String>[];
+      final original = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        printed.add(message ?? '');
+      };
+      try {
+        rig.answerNextHello(eventsHold());
+        final quiet = rig.client(logger: const NoopPugLogger());
+        rig.runCurrent();
+        quiet
+          ..track('a')
+          ..track('b');
+        rig.runCurrent();
+        expect(printed, [
+          '[Pug][error] holding events: this server has sdk.events.v1 turned '
+              'off. https://compat.pugs.dev/#sdk.events.v1',
+        ]);
+
+        rig.answerNextHello(eventsHold());
+        final custom = rig.client(storage: MemoryPugStorage());
+        rig.runCurrent();
+        custom.track('a');
+        rig.runCurrent();
+        expect(printed, hasLength(1));
+        expect(rig.logger.errors, hasLength(1));
+      } finally {
+        debugPrint = original;
+      }
+    },
+  );
+
+  clientTest('coming to the foreground re-asks a hold', (rig) {
+    rig.answerNextHello(eventsHold());
+    final client = rig.client();
+    rig.runCurrent();
+    expect(rig.transport.hellos, hasLength(1));
+
+    client.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    rig.runCurrent();
+
+    expect(rig.transport.hellos, hasLength(2));
+  });
+
+  clientTest(
+    'going to the background while events hold still stores the queue',
+    (rig) {
+      rig.holdNextHello();
+      final client = rig.client();
+
+      client.track('a');
+      rig.runCurrent();
+      client.didChangeAppLifecycleState(AppLifecycleState.paused);
+      rig.runCurrent();
+
+      // The background flush settles at once without sending, and the queue
+      // stays stored.
+      expect(rig.transport.sends, isEmpty);
+      expect(rig.stored(), ['a']);
+    },
+  );
+
+  clientTest('going to the background sends a parked batch', (rig) {
+    final client = rig.client();
+    rig.runCurrent();
+    rig.transport.failNextBatch.add('unimplemented');
+    rig.failNextHello('unavailable');
+    client.track('a');
+    unawaited(client.flush());
+    rig.runCurrent();
+    expect(rig.transport.sends, [
+      ['a'],
+    ]);
+
+    client.didChangeAppLifecycleState(AppLifecycleState.paused);
+    rig.runCurrent();
+
+    expect(rig.transport.sends, [
+      ['a'],
+      ['a'],
+    ]);
+    expect(rig.stored(), isEmpty);
+  });
+}
+
+/// A client test, run under fakeAsync on a [ClientRig] of its own.
+void clientTest(String name, void Function(ClientRig rig) body) {
+  test(name, () => fakeAsync((async) => body(ClientRig(async))));
+}
+
+/// One client test's transport, storage and logger, on fakeAsync's clock.
+class ClientRig {
+  ClientRig(this.async) : transport = ClientTransport(AsyncClock(async));
+
+  final FakeAsync async;
+  final ClientTransport transport;
+  final MemoryPugStorage storage = MemoryPugStorage();
+  final CapturingLogger logger = CapturingLogger();
+
+  /// A started client, its random fixed so Hello's delays have no jitter.
+  PugClient client({
+    int maxSize = 10,
+    bool dryRun = false,
+    TrackingConsent consent = TrackingConsent.granted,
+    PugLogger? logger,
+    MemoryPugStorage? storage,
+    Random? random,
+  }) {
+    final client = PugClient(
+      projectId: 'project',
+      options: PugOptions(
+        apiKey: 'key',
+        transport: transport,
+        storage: storage ?? this.storage,
+        logger: logger ?? this.logger,
+        autoPropertyProvider: const PugStaticAutoPropertyProvider({}),
+        autoTrack: false,
+        autoPageViews: false,
+        autoInstallEvents: false,
+        dryRun: dryRun,
+        trackingConsent: TrackingConsentConfig(defaultConsent: consent),
+        batch: BatchConfig(maxSize: maxSize),
+      ),
+      clock: AsyncClock(async, 1760000000000),
+      idGenerator: SequenceIds(),
+      random: random ?? FixedRandom(),
+    );
+    unawaited(client.start());
+    return client;
+  }
+
+  void answerNextHello(HelloResponse response) =>
+      transport.helloAnswers.add(() => response);
+
+  void failNextHello(String code) => transport.helloAnswers.add(
+    () => throw PugTransportException('scripted', code: code),
+  );
+
+  /// Holds the next ask until the test completes what this returns.
+  Completer<HelloResponse> holdNextHello() {
+    final held = Completer<HelloResponse>();
+    transport.helloAnswers.add(() => held.future);
+    return held;
+  }
+
+  /// The kinds stored in the queue.
+  List<String> stored() => readQueueKinds(storage);
+
+  String? externalId() => readProfile(storage)['externalId'] as String?;
+
+  /// What a kept identify that failed later logs.
+  List<String> identifyFailures() => [
+    for (final line in logger.errors)
+      if (line.startsWith('Pug identify failed')) line,
+  ];
+
+  List<String> identifiedIds() => [
+    for (final request in transport.identifyAttempts) request.externalId,
+  ];
+
+  void runCurrent() => async.flushMicrotasks();
+
+  void advance(int ms) => async.elapse(Duration(milliseconds: ms));
+}
+
+/// A [FakeTransport] that records every attempt, failed ones included, and
+/// when each came, and fails the ones a test scripts.
+class ClientTransport extends FakeTransport {
+  ClientTransport(this._clock);
+
+  final PugClock _clock;
+  final List<int> batchTimes = <int>[];
+
+  /// The kinds of every batch sent.
+  final List<List<String>> sends = <List<String>>[];
+
+  /// Every identify sent.
+  final List<IdentifyRequest> identifyAttempts = <IdentifyRequest>[];
+
+  final List<String> failNextBatch = <String>[];
+
+  /// Once [failNextBatch] is spent, every batch fails with this, when set.
+  String? failEveryBatch;
+
+  final List<String> failNextIdentify = <String>[];
+
+  /// Holds the next batch until the test completes it.
+  Completer<void>? holdNextBatch;
+
+  @override
+  Future<void> sendBatch(List<Event> events) async {
+    sends.add([for (final event in events) event.kind]);
+    batchTimes.add(_clock.nowMillis());
+    final hold = holdNextBatch;
+    if (hold != null) {
+      holdNextBatch = null;
+      await hold.future;
+    }
+    _fail(
+      failNextBatch.isNotEmpty ? failNextBatch.removeAt(0) : failEveryBatch,
+    );
+    await super.sendBatch(events);
+  }
+
+  @override
+  Future<void> identify(IdentifyRequest request) async {
+    identifyAttempts.add(request);
+    _fail(failNextIdentify.isNotEmpty ? failNextIdentify.removeAt(0) : null);
+    await super.identify(request);
+  }
+
+  void _fail(String? code) {
+    if (code != null) {
+      throw PugTransportException(
+        'scripted',
+        code: code,
+        permanent: isPermanentConnectCode(code),
+      );
+    }
+  }
+}
+
+HelloResponse answer(List<HelloPackage> packages) =>
+    HelloResponse(packages: packages);
+
+HelloPackage served(String name) =>
+    HelloPackage(name: name, minor: 1, status: HelloStatus.served);
+
+/// Serves both packages.
+HelloResponse servingAll() =>
+    answer([served('sdk.events.v1'), served('sdk.profiles.v1')]);
+
+/// Doesn't list profiles, so identify holds.
+HelloResponse identifyHolds() => answer([served('sdk.events.v1')]);
+
+/// Turns events off, so they hold.
+HelloResponse eventsHold() => answer([
+  const HelloPackage(
+    name: 'sdk.events.v1',
+    minor: 1,
+    status: HelloStatus.disabled,
+  ),
+  served('sdk.profiles.v1'),
+]);

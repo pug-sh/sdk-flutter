@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show Random;
 
 import 'package:flutter/widgets.dart';
 import 'package:meta/meta.dart';
@@ -10,6 +11,7 @@ import 'configuration.dart';
 import 'connect_transport.dart';
 import 'contracts.dart';
 import 'dispatcher.dart';
+import 'errors.dart';
 import 'event_queue_storage.dart';
 import 'events.dart';
 import 'hello.dart';
@@ -18,6 +20,7 @@ import 'install_tracker.dart';
 import 'lifecycle.dart';
 import 'navigation.dart';
 import 'options_normalizer.dart';
+import 'packages.dart';
 import 'push_manager.dart';
 import 'push_models.dart';
 import 'route_observer.dart';
@@ -39,6 +42,7 @@ class PugClient with WidgetsBindingObserver {
     PugClock? clock,
     PugIdGenerator? idGenerator,
     WidgetsBinding? lifecycleBinding,
+    Random? random,
   }) : _options = normalizePugOptions(options),
        _clock = clock ?? SystemPugClock(),
        _ids = idGenerator ?? UuidV7Generator(),
@@ -64,6 +68,19 @@ class PugClient with WidgetsBindingObserver {
           httpClient: _options.httpClient,
           logger: _options.logger,
         );
+    _hello = Hello(
+      transport: _transport,
+      logger: _options.logger,
+      clock: _clock,
+      queueCap: _options.batch.maxQueueSize,
+      random: random,
+      // The default logger prints nothing, so each hold's error also goes to
+      // debugPrint once (spec 10). A logger of the host's own gets it alone.
+      echoHold:
+          options.logger is NoopPugLogger
+              ? (line) => debugPrint('[Pug][error] $line')
+              : null,
+    )..onChange(_helloChanged);
     _dispatcher = EventDispatcher(
       queue: PugEventQueue(
         key: _keys.queue,
@@ -76,7 +93,7 @@ class PugClient with WidgetsBindingObserver {
       batch: _options.batch,
       dryRun: _options.dryRun,
       ownsTransport: _options.transport == null,
-      gate: const _OpenGate(),
+      gate: _hello,
     );
     _consent = TrackingConsentController(
       keys: _keys,
@@ -160,6 +177,7 @@ class PugClient with WidgetsBindingObserver {
   final PugStorageKeys _keys;
   final SafePugStorage _storage;
   late final PugTransport _transport;
+  late final Hello _hello;
   late final EventDispatcher _dispatcher;
   late final TrackingConsentController _consent;
   late final PugIdentity _identity;
@@ -171,6 +189,11 @@ class PugClient with WidgetsBindingObserver {
   bool _disposed = false;
   bool _started = false;
   bool _ownsStorage = false;
+
+  // The latest identify() while the server can't take it yet, sent once it
+  // can (spec 9.3).
+  _PendingIdentify? _keptIdentify;
+  int _identifyCalls = 0;
 
   /// The client that currently owns each storage namespace.
   ///
@@ -229,6 +252,11 @@ class PugClient with WidgetsBindingObserver {
       _install.check();
       _lifecycle.syncInitialState(_lifecycleBinding?.lifecycleState);
       _dispatcher.scheduleFlush();
+      // Asked once state is restored, in the background: no call waits for the
+      // answer, and what may not run yet waits.
+      if (_consent.isGranted && !_options.dryRun) {
+        _hello.start();
+      }
     } catch (error, stackTrace) {
       _options.logger.error('Pug start failed.', error, stackTrace);
     }
@@ -314,36 +342,133 @@ class PugClient with WidgetsBindingObserver {
       );
       return;
     }
+    if (_options.dryRun) {
+      _options.logger.debug('Pug dry run: identify() was not sent.');
+      return;
+    }
     final profile = _identity.resolveProfile();
     final firstIdentify = profile.externalId == null;
     final sanitizedTraits = PropertyMapper(
       logger: _options.logger,
     ).mapProperties(traits);
-    await _transport.identify(
-      IdentifyRequest(
+    final call = _PendingIdentify(
+      request: IdentifyRequest(
         projectId: projectId,
         externalId: externalId,
         anonymousId: firstIdentify ? profile.anonymousId : null,
         deviceId: firstIdentify ? _identity.resolveDeviceId() : null,
         traits: sanitizedTraits,
       ),
+      profile: profile,
+      number: ++_identifyCalls,
     );
+    // The latest call stands: it replaces a kept one, and is kept itself while
+    // identify holds, completing at once.
+    _keptIdentify = null;
+    if (!_hello.allows(profilesPackage)) {
+      _keptIdentify = call;
+      return;
+    }
+    await _sendIdentify(call);
+  }
+
+  /// Sends [call] and links its external id, unless a reset() or destroy()
+  /// landed meanwhile. Answered unimplemented, it may be kept instead.
+  Future<void> _sendIdentify(_PendingIdentify call) async {
+    try {
+      await _transport.identify(call.request);
+    } on PugTransportException catch (error) {
+      if (error.code == 'unimplemented' &&
+          await _keptAfterUnimplemented(call)) {
+        return;
+      }
+      rethrow;
+    }
     if (_disposed) {
       return;
     }
     // reset() during the await replaced the profile, and destroy() purged it;
     // writing the captured one back would resurrect the identity the caller
     // just cleared, old anonymous id and all. The reset wins.
-    if (_identity.resolveProfile().anonymousId != profile.anonymousId) {
+    if (_identity.resolveProfile().anonymousId != call.profile.anonymousId) {
       _options.logger.debug(
         'Pug identify() completed after a reset; identity left cleared.',
       );
       return;
     }
-    _identity.linkExternalId(profile, externalId);
+    _identity.linkExternalId(call.profile, call.request.externalId);
   }
 
-  void reset() => _identity.reset();
+  // Answered unimplemented, the server may have changed under the app: Hello
+  // is asked again before anything is dropped (spec 9.4). Returns false when a
+  // fresh answer lets identify run, so the call failed. Otherwise it is kept:
+  // identify now holds, or the re-ask brought no answer, which leaves only the
+  // one the unimplemented contradicted. A reset(), an opt-out or a later
+  // identify() meanwhile settles it instead.
+  Future<bool> _keptAfterUnimplemented(_PendingIdentify call) async {
+    final fresh = await _hello.recheck();
+    if (fresh && _hello.allows(profilesPackage)) {
+      return false;
+    }
+    if (_identity.resolveProfile().anonymousId != call.profile.anonymousId) {
+      _options.logger.debug(
+        'Pug identify() finished after the identity was reset; it was not '
+        'applied.',
+      );
+    } else if (!_consent.isGranted) {
+      _options.logger.debug(
+        'Pug identify() finished after tracking consent was denied; it was not '
+        'applied.',
+      );
+    } else if (call.number != _identifyCalls) {
+      _options.logger.debug(
+        'Pug identify() finished after a later identify(); the later one '
+        'stands.',
+      );
+    } else {
+      // The ask that settled the re-ask already ran the change listener, so
+      // the call waits for the next one.
+      _keptIdentify = call;
+    }
+    return true;
+  }
+
+  // Hello settled, answered or not: queued events go if they may, a parked
+  // batch with them, and so does a kept identify.
+  void _helloChanged() {
+    _dispatcher.gateChanged();
+    final kept = _keptIdentify;
+    if (kept == null || !_hello.allows(profilesPackage)) {
+      return;
+    }
+    _keptIdentify = null;
+    unawaited(_sendKeptIdentify(kept));
+  }
+
+  Future<void> _sendKeptIdentify(_PendingIdentify call) async {
+    try {
+      await _sendIdentify(call);
+    } catch (error, stackTrace) {
+      // No caller awaits a kept identify, so its failure is logged here, as
+      // Pug.identify() logs a direct one.
+      _options.logger.error('Pug identify failed.', error, stackTrace);
+    }
+  }
+
+  void _dropKeptIdentify(String reason) {
+    if (_keptIdentify == null) {
+      return;
+    }
+    _keptIdentify = null;
+    _options.logger.debug(
+      'Pug identify() was dropped: $reason while it waited for the server.',
+    );
+  }
+
+  void reset() {
+    _identity.reset();
+    _dropKeptIdentify('reset() ran');
+  }
 
   void rotate() => _identity.rotateSession();
 
@@ -351,9 +476,20 @@ class PugClient with WidgetsBindingObserver {
 
   bool get isTrackingEnabled => _consent.isGranted;
 
-  void optInTracking() => _consent.optIn();
+  void optInTracking() {
+    _consent.optIn();
+    // Granted again, Hello asks at once.
+    if (_started && !_options.dryRun) {
+      _hello.start();
+    }
+  }
 
-  void optOutTracking() => _consent.optOut();
+  void optOutTracking() {
+    _consent.optOut();
+    // Denied, Hello asks nothing: no timer, no foreground ask, no call.
+    _hello.pause();
+    _dropKeptIdentify('tracking consent was denied');
+  }
 
   Future<void> flush() => _dispatcher.flush();
 
@@ -398,13 +534,24 @@ class PugClient with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) =>
-      _lifecycle.handleStateChange(state);
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycle.handleStateChange(state);
+    // Coming to the foreground asks at once while anything holds or no answer
+    // is known.
+    if (state == AppLifecycleState.resumed) {
+      _hello.foreground();
+    }
+  }
 
   Future<void> destroy() async {
     if (_disposed) {
       return;
     }
+    // Nothing is asked from here on, and an ask in flight ends, so a send or
+    // identify waiting on its re-ask settles with no fresh answer and is kept:
+    // destroy never waits for Hello. The last answer still decides the final
+    // flush.
+    _hello.close();
     _dispatcher.cancelScheduledFlush();
     try {
       // Best-effort final flush so queued events get a real send attempt before
@@ -427,7 +574,13 @@ class PugClient with WidgetsBindingObserver {
         // transient failure, but the queue is about to be purged below.
         final ownsStorage = _ownsStorage;
         final undelivered = _dispatcher.pending;
-        if (ownsStorage && undelivered > 0) {
+        // Held, parked, or before the first answer, the events wait on the
+        // device for the next init(); otherwise the queue is purged as before.
+        // The gate is consulted only with events to keep.
+        final keepQueue =
+            undelivered > 0 &&
+            (_dispatcher.parked || !_hello.allows(eventsPackage));
+        if (ownsStorage && undelivered > 0 && !keepQueue) {
           _options.logger.warn(
             'Pug.destroy discarded $undelivered undelivered event(s) that '
             'could not be flushed.',
@@ -449,7 +602,14 @@ class PugClient with WidgetsBindingObserver {
           _storageOwners.remove(_storageOwnerKey);
           _identity.clear();
           _campaign.clear();
-          _storage.remove(_keys.queue);
+          if (keepQueue) {
+            _options.logger.debug(
+              'Pug.destroy kept $undelivered queued event(s) the server cannot '
+              'take yet; they wait for the next init().',
+            );
+          } else {
+            _storage.remove(_keys.queue);
+          }
           _storage.remove(_keys.lastVersion);
         } else {
           _options.logger.debug(
@@ -465,6 +625,8 @@ class PugClient with WidgetsBindingObserver {
           stackTrace,
         );
       }
+      _dropKeptIdentify('destroy() ran');
+      _hello.destroy();
       _disposed = true;
     }
   }
@@ -505,13 +667,16 @@ class PugClient with WidgetsBindingObserver {
   }
 }
 
-/// Lets every package run, until the client asks the server's Hello.
-class _OpenGate implements Gate {
-  const _OpenGate();
+/// One identify() call: what it sends, the profile it was made under, and its
+/// place among the calls.
+class _PendingIdentify {
+  const _PendingIdentify({
+    required this.request,
+    required this.profile,
+    required this.number,
+  });
 
-  @override
-  bool allows(String package) => true;
-
-  @override
-  Future<bool> recheck() => Future<bool>.value(true);
+  final IdentifyRequest request;
+  final ProfileState profile;
+  final int number;
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pug_flutter/pug_flutter.dart';
@@ -88,6 +90,9 @@ void main() {
       final transport = FakeTransport();
       final client = buildClient(transport: transport);
       addTearDown(client.destroy);
+      // Hello is asked only once the client starts.
+      unawaited(client.start());
+      await helloAnswered();
 
       await client.identify('user-1');
       expect(transport.identifies, hasLength(1));
@@ -104,11 +109,12 @@ void main() {
           ),
         );
         addTearDown(client.destroy);
+        // Hello is asked only once the client starts.
+        unawaited(client.start());
 
-        await client.identify(
-          'user-1',
-        ); // dropped — must not persist externalId
+        await client.identify('user-1'); // dropped: must not persist externalId
         client.optInTracking();
+        await helloAnswered();
         await client.identify('user-2');
 
         // The denied call stored nothing, so user-2 is still the first effective
@@ -286,17 +292,20 @@ void main() {
       final transport = FakeTransport();
       final client = buildClient(transport: transport, consent: denied);
       addTearDown(client.destroy);
+      // Hello is asked only once the client starts.
+      unawaited(client.start());
 
       client.trackNotificationOpened({'campaignId': 'c1'});
       await Future<void>.delayed(Duration.zero);
 
-      // notification_clicked is immediate, so it bypasses the queue — asserting
+      // notification_clicked is immediate, so it bypasses the queue: asserting
       // only queue.size would pass even if the event reached transport.
       expect(client.queue.size, 0);
       expect(transport.sent, isEmpty);
       expect(transport.batches, isEmpty);
 
       client.optInTracking();
+      await helloAnswered();
       client.trackNotificationOpened({'campaignId': 'c1'});
       await Future<void>.delayed(Duration.zero);
       expect(transport.sent.map((e) => e.kind), ['notification_clicked']);
@@ -310,9 +319,11 @@ void main() {
         consent: denied,
       );
       addTearDown(client.destroy);
+      // Hello is asked only once the client starts.
+      unawaited(client.start());
 
       // resumed sets _isForeground and emits app_open (queued); paused emits
-      // app_close (immediate) and flushes — all dropped while denied.
+      // app_close (immediate) and flushes, all dropped while denied.
       client.didChangeAppLifecycleState(AppLifecycleState.resumed);
       client.didChangeAppLifecycleState(AppLifecycleState.paused);
       await Future<void>.delayed(Duration.zero);
@@ -322,6 +333,7 @@ void main() {
       expect(transport.batches, isEmpty);
 
       client.optInTracking();
+      await helloAnswered();
       client.didChangeAppLifecycleState(AppLifecycleState.resumed);
       client.didChangeAppLifecycleState(AppLifecycleState.paused);
       await Future<void>.delayed(Duration.zero);
@@ -341,7 +353,7 @@ void main() {
         addTearDown(client.destroy);
 
         // The app_open is dropped, so the tracker must not record a foreground
-        // transition it never emitted — else this background emits a close with
+        // transition it never emitted; else this background emits a close with
         // no matching open.
         client.didChangeAppLifecycleState(AppLifecycleState.resumed);
         client.optInTracking();
