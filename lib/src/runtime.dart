@@ -12,6 +12,7 @@ import 'contracts.dart';
 import 'dispatcher.dart';
 import 'event_queue_storage.dart';
 import 'events.dart';
+import 'hello.dart';
 import 'identity.dart';
 import 'install_tracker.dart';
 import 'lifecycle.dart';
@@ -75,6 +76,7 @@ class PugClient with WidgetsBindingObserver {
       batch: _options.batch,
       dryRun: _options.dryRun,
       ownsTransport: _options.transport == null,
+      gate: const _OpenGate(),
     );
     _consent = TrackingConsentController(
       keys: _keys,
@@ -135,7 +137,7 @@ class PugClient with WidgetsBindingObserver {
         track(kind, options: TrackOptions(immediate: immediate));
         return true;
       },
-      onBackground: () => unawaited(_dispatcher.flush()),
+      onBackground: () => unawaited(_dispatcher.flush(unpark: true)),
     );
   }
 
@@ -501,4 +503,15 @@ class PugClient with WidgetsBindingObserver {
       autoProperties: autoProperties,
     );
   }
+}
+
+/// Lets every package run, until the client asks the server's Hello.
+class _OpenGate implements Gate {
+  const _OpenGate();
+
+  @override
+  bool allows(String package) => true;
+
+  @override
+  Future<bool> recheck() => Future<bool>.value(true);
 }

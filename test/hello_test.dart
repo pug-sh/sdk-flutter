@@ -846,17 +846,6 @@ class Rig {
   }
 }
 
-/// fakeAsync's elapsed time, so a timer that fires mid-elapse reads its own
-/// time.
-class AsyncClock implements PugClock {
-  AsyncClock(this._async);
-
-  final FakeAsync _async;
-
-  @override
-  int nowMillis() => _async.elapsed.inMilliseconds;
-}
-
 /// A [FakeTransport] that records when each Hello came.
 class TimedTransport extends FakeTransport {
   TimedTransport(this._clock);
@@ -898,23 +887,6 @@ class FixedRandom implements Random {
 
   @override
   bool nextBool() => false;
-}
-
-class Tracked<T> {
-  T? value;
-  bool done = false;
-}
-
-Tracked<T> track<T>(Future<T> future) {
-  final tracked = Tracked<T>();
-  unawaited(
-    future.then((value) {
-      tracked
-        ..value = value
-        ..done = true;
-    }),
-  );
-  return tracked;
 }
 
 const PugTransportException unimplemented = PugTransportException(
