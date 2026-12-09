@@ -659,6 +659,35 @@ void main() {
     },
   );
 
+  clientTest('Pug.flush() leaves a parked batch to the gate', (rig) {
+    final client = rig.client();
+    rig.runCurrent();
+    rig.transport.failNextBatch.add('unimplemented');
+    rig.failNextHello('unavailable');
+    client.track('a');
+    unawaited(client.flush());
+    rig.runCurrent();
+    // Sent, answered unimplemented, and re-asked with no answer: parked.
+    expect(rig.transport.sends, [
+      ['a'],
+    ]);
+
+    // What Pug.flush() calls, however often: the batch waits for the gate.
+    unawaited(client.flushAll());
+    unawaited(client.flushAll());
+    rig.runCurrent();
+    expect(rig.transport.sends, [
+      ['a'],
+    ]);
+    // The gate's next settle, its 5 s retry, sends it.
+    rig.advance(5000);
+
+    expect(rig.transport.sends, [
+      ['a'],
+      ['a'],
+    ]);
+  });
+
   clientTest('going to the background sends a parked batch', (rig) {
     final client = rig.client();
     rig.runCurrent();

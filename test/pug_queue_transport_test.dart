@@ -1265,7 +1265,8 @@ void main() {
 
       rig.enqueue(dispatcher, 0, 3);
       rig.runCurrent();
-      unawaited(dispatcher.flushAll());
+      // What destroy's final flush does.
+      unawaited(dispatcher.flushAll(unpark: true));
       rig.runCurrent();
 
       expect(rig.transport.calls, [kinds(0, 3), kinds(0, 3)]);

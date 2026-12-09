@@ -556,7 +556,7 @@ class PugClient with WidgetsBindingObserver {
     try {
       // Best-effort final flush so queued events get a real send attempt before
       // the storage purge below, rather than racing it.
-      await _dispatcher.flushAll();
+      await _dispatcher.flushAll(unpark: true);
     } catch (error, stackTrace) {
       _options.logger.error(
         'Pug final flush during destroy failed.',

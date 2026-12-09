@@ -21,7 +21,7 @@ import 'packages.dart';
 /// While the gate holds events, nothing is sent and no timer starts: they stay
 /// queued until a flush finds them allowed. A batch answered unimplemented
 /// whose re-ask brings no fresh answer parks the same way, at the head of the
-/// queue, until [gateChanged], a drain or the background flush.
+/// queue, until [gateChanged], destroy's final flush or the background flush.
 class EventDispatcher {
   EventDispatcher({
     required PugEventQueue queue,
@@ -107,9 +107,13 @@ class EventDispatcher {
     return next;
   }
 
-  /// Sends every queued event, a parked batch included.
-  Future<void> flushAll() async {
-    _parked = false;
+  /// Sends every queued event. [unpark] sends a parked batch too, as
+  /// destroy's final flush does; Pug.flush() leaves it to [gateChanged], so
+  /// an app that flushes often can't resend a batch the server refused.
+  Future<void> flushAll({bool unpark = false}) async {
+    if (unpark) {
+      _parked = false;
+    }
     await _inFlight;
     while (!_disposed && !_released && !_dryRun && _queue.size > 0) {
       final before = _queue.size;
