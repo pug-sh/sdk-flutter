@@ -42,7 +42,8 @@ class PugClient with WidgetsBindingObserver {
     PugClock? clock,
     PugIdGenerator? idGenerator,
     WidgetsBinding? lifecycleBinding,
-    Random? random,
+    // For tests: fixes the jitter of Hello's retries and re-checks.
+    @visibleForTesting Random? random,
   }) : _options = normalizePugOptions(options),
        _clock = clock ?? SystemPugClock(),
        _ids = idGenerator ?? UuidV7Generator(),
