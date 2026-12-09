@@ -18,13 +18,14 @@ sync-protos:
 	# export` is a read-only download (BSR -> proto/), never a push. `--path` is
 	# an allowlist and buf adds the transitive imports (buf/validate, google
 	# well-known types) automatically, so backend-only packages (shared/**,
-	# dashboard/**, public/**, workers/**) and the unused common/v1 filter/time
-	# protos are never re-synced. Add a `--path` here when the SDK starts using a
-	# new package.
+	# dashboard/**, public/** but public/protocol/v1, workers/**) and the
+	# unused common/v1 filter/time protos are never re-synced. Add a `--path`
+	# here when the SDK starts using a new package.
 	buf export $(PROTO_MODULE):$(PROTO_COMMIT) --output proto/ \
 		--path sdk \
 		--path common/events/v1 \
-		--path common/v1/property_value.proto
+		--path common/v1/property_value.proto \
+		--path public/protocol/v1
 	@echo "Synced SDK protos into proto/ at $(PROTO_COMMIT). Run 'make protos' to regenerate Dart code."
 
 # Print the newest commit on the module's main branch, to update PROTO_COMMIT above.
@@ -39,8 +40,10 @@ protos:
 	find $(PROTO_OUT) \( -name '*.pbjson.dart' -o -name '*.pbserver.dart' \) -delete
 # Prune stray per-message pbenum files, but keep the ones a committed .pb.dart
 # still imports. Dropping common/events/v1/options.pbenum.dart (the Platform
-# enum, imported by options.pb.dart) leaves a dangling import that fails analysis.
-	find $(PROTO_OUT) -name '*.pbenum.dart' ! -path '$(PROTO_OUT)/buf/validate/validate.pbenum.dart' ! -path '$(PROTO_OUT)/google/protobuf/descriptor.pbenum.dart' ! -path '$(PROTO_OUT)/common/events/v1/options.pbenum.dart' -delete
+# enum, imported by options.pb.dart) or public/protocol/v1/protocol.pbenum.dart
+# (the Status enum, imported by protocol.pb.dart) leaves a dangling import that
+# fails analysis.
+	find $(PROTO_OUT) -name '*.pbenum.dart' ! -path '$(PROTO_OUT)/buf/validate/validate.pbenum.dart' ! -path '$(PROTO_OUT)/google/protobuf/descriptor.pbenum.dart' ! -path '$(PROTO_OUT)/common/events/v1/options.pbenum.dart' ! -path '$(PROTO_OUT)/public/protocol/v1/protocol.pbenum.dart' -delete
 	rm -f $(PROTO_OUT)/google/protobuf/descriptor.pb.dart
 	$(MAKE) typed-track
 
@@ -78,7 +81,7 @@ test:
 	flutter test
 
 # `check` is the routine local-dev target. It does NOT regenerate protobufs
-# or codegen — instead, `check-codegen` re-runs the typed-track generator and
+# or codegen; instead, `check-codegen` re-runs the typed-track generator and
 # diffs against the committed files, so it catches the case where the proto
 # sources were updated but `make typed-track` was not re-run. Run `make
 # protos` manually before commit when proto sources change.

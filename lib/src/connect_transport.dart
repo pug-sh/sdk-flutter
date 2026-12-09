@@ -6,16 +6,18 @@ import 'package:protobuf/protobuf.dart';
 import 'contracts.dart';
 import 'errors.dart';
 import 'events.dart';
+import 'gen/public/protocol/v1/protocol.pb.dart' as protocolpb;
 import 'gen/sdk/devices/v1/devices.pb.dart' as devicespb;
 import 'gen/sdk/events/v1/events.pb.dart' as eventspb;
 import 'gen/sdk/profiles/v1/profiles.pb.dart' as profilespb;
+import 'hello_models.dart';
 import 'proto_codec.dart';
 import 'push_models.dart';
 
 /// Connect RPC procedure paths for the Pug SDK services.
-const String _batchCreateProcedure = '/sdk.events.v1.EventsService/BatchCreate';
-const String _identifyProcedure =
-    '/sdk.profiles.v1.ProfilesSDKService/Identify';
+const String batchCreateProcedure = '/sdk.events.v1.EventsService/BatchCreate';
+const String identifyProcedure = '/sdk.profiles.v1.ProfilesSDKService/Identify';
+const String helloProcedure = '/public.protocol.v1.ProtocolService/Hello';
 const String _subscribeProcedure = '/sdk.devices.v1.DevicesService/Subscribe';
 
 /// Connect error codes that will never succeed on retry, so a batch that hits
@@ -27,7 +29,7 @@ const String _subscribeProcedure = '/sdk.devices.v1.DevicesService/Subscribe';
 /// InvalidArgument, NotFound, AlreadyExists, PermissionDenied,
 /// FailedPrecondition, Unimplemented, Unauthenticated. A bodyless non-2xx that
 /// `_codeFromHttpStatus` maps to `internal`/`unknown` is therefore retried, not
-/// dropped — intentional and matching the web SDK, not a gap.
+/// dropped: intentional and matching the web SDK, not a gap.
 const Set<String> _permanentConnectCodes = <String>{
   'invalid_argument',
   'not_found',
@@ -56,15 +58,17 @@ class ConnectException implements Exception {
 }
 
 /// [PugTransport] that speaks the Connect unary protocol over HTTP with binary
-/// protobuf payloads. It sends the `x-api-key` auth header and
+/// protobuf payloads. It sends the `x-api-key` auth header (to every procedure
+/// but `Hello`, which answers every caller alike) and
 /// `connect-protocol-version: 1` per the Connect spec. The default endpoint is
 /// `https://api.pugs.dev`; override it via `PugOptions.endpoint`.
 ///
 /// Only unary RPCs are used, so this is a deliberately small Connect client
 /// rather than a full implementation. A 200 to `BatchCreate` can still drop
 /// some of the batch's events, so its body is decoded and a shortfall logged
-/// as a warning; the other procedures answer an empty message, and a body that
-/// isn't one fails the call. A 200 that isn't protobuf, and every non-200
+/// as a warning; Identify and Subscribe answer an empty message and Hello its
+/// answer, and a body that doesn't decode as the procedure's response fails
+/// the call. A 200 that isn't protobuf, and every non-200
 /// response, is mapped to a [PugTransportException] whose `permanent` flag
 /// decides whether the batch is dropped or retried.
 class ConnectPugTransport implements PugTransport, PugDeviceTransport {
@@ -100,7 +104,7 @@ class ConnectPugTransport implements PugTransport, PugDeviceTransport {
   @override
   Future<void> sendBatch(List<Event> events) async {
     final response = await _unary(
-      _batchCreateProcedure,
+      batchCreateProcedure,
       codec.toBatchCreateRequest(events),
     );
     _warnIfPartiallyAccepted(response, events);
@@ -109,10 +113,35 @@ class ConnectPugTransport implements PugTransport, PugDeviceTransport {
   @override
   Future<void> identify(IdentifyRequest request) async {
     final response = await _unary(
-      _identifyProcedure,
+      identifyProcedure,
       codec.toIdentifyRequest(request),
     );
     _decodeOrFail(response, profilespb.IdentifyResponse.fromBuffer);
+  }
+
+  @override
+  Future<HelloResponse> hello(HelloRequest request) async {
+    final response = await _unary(
+      helloProcedure,
+      protocolpb.HelloRequest(
+        sdk: request.sdk,
+        sdkVersion: request.sdkVersion,
+        requires: request.requires.entries,
+      ),
+      withApiKey: false,
+    );
+    final answer = _decodeOrFail(response, protocolpb.HelloResponse.fromBuffer);
+    return HelloResponse(
+      packages: [
+        for (final package in answer.packages)
+          HelloPackage(
+            name: package.name,
+            minor: package.minor,
+            status: _helloStatus(package.status),
+            sunset: package.sunset,
+          ),
+      ],
+    );
   }
 
   @override
@@ -135,13 +164,14 @@ class ConnectPugTransport implements PugTransport, PugDeviceTransport {
 
   Future<http.Response> _unary(
     String procedure,
-    GeneratedMessage request,
-  ) async {
+    GeneratedMessage request, {
+    bool withApiKey = true,
+  }) async {
     try {
       final response = await _httpClient
           .post(
             _procedureUri(procedure),
-            headers: _headers(),
+            headers: _headers(withApiKey: withApiKey),
             body: request.writeToBuffer(),
           )
           .timeout(timeout);
@@ -182,15 +212,15 @@ class ConnectPugTransport implements PugTransport, PugDeviceTransport {
     }
   }
 
-  /// Identify and Subscribe answer an empty message, so a body that doesn't
-  /// decode as one isn't the server's answer: fail the call, as sdk-web does,
-  /// rather than report it done.
-  void _decodeOrFail(
+  /// A body that doesn't decode as the procedure's response isn't the
+  /// server's answer: fail the call, as sdk-web does, rather than report it
+  /// done. Identify and Subscribe answer an empty message, Hello its answer.
+  T _decodeOrFail<T extends GeneratedMessage>(
     http.Response response,
-    GeneratedMessage Function(List<int> bytes) fromBuffer,
+    T Function(List<int> bytes) fromBuffer,
   ) {
     try {
-      fromBuffer(response.bodyBytes);
+      return fromBuffer(response.bodyBytes);
     } catch (error, stackTrace) {
       throw mapConnectError(
         ConnectException(
@@ -210,10 +240,10 @@ class ConnectPugTransport implements PugTransport, PugDeviceTransport {
     return Uri.parse('$base$procedure');
   }
 
-  Map<String, String> _headers() => <String, String>{
+  Map<String, String> _headers({required bool withApiKey}) => <String, String>{
     'content-type': 'application/proto',
     'connect-protocol-version': '1',
-    'x-api-key': apiKey,
+    if (withApiKey) 'x-api-key': apiKey,
   };
 }
 
@@ -241,6 +271,16 @@ PugTransportException mapConnectError(Object error, StackTrace stackTrace) {
     stackTrace: stackTrace,
   );
 }
+
+/// Hello's statuses by name; any other, a number newer than this release
+/// included, is unknown.
+HelloStatus _helloStatus(protocolpb.Status status) => switch (status) {
+  protocolpb.Status.STATUS_SERVED => HelloStatus.served,
+  protocolpb.Status.STATUS_DEPRECATED => HelloStatus.deprecated,
+  protocolpb.Status.STATUS_DISABLED => HelloStatus.disabled,
+  protocolpb.Status.STATUS_REMOVED => HelloStatus.removed,
+  _ => HelloStatus.unknown,
+};
 
 /// Whether [code] (a Connect wire code) is permanent and should drop the batch.
 bool isPermanentConnectCode(String code) =>
@@ -306,7 +346,7 @@ ConnectException _connectException(http.Response response) {
     // Preserve the server/proxy explanation (rate-limit note, WAF page, ...) so
     // a stuck batch is diagnosable in logs instead of surfacing a bare code.
     if (message.isEmpty) {
-      message = body.length > 512 ? '${body.substring(0, 512)}…' : body;
+      message = body.length > 512 ? '${body.substring(0, 512)}...' : body;
     }
   }
   return ConnectException(code, message);

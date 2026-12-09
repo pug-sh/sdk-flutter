@@ -40,6 +40,15 @@ class FakeTransport implements PugTransport, PugDeviceTransport {
   PugTransportException? batchError;
   PugTransportException? identifyError;
 
+  /// The requests [hello] received, in order.
+  final List<HelloRequest> hellos = <HelloRequest>[];
+
+  /// How the next calls to [hello] answer, first in first out: each returns
+  /// the server's answer or throws. With none left, [hello] serves every
+  /// package the request names at its minor.
+  final List<FutureOr<HelloResponse> Function()> helloAnswers =
+      <FutureOr<HelloResponse> Function()>[];
+
   @override
   Future<void> send(Event event) async {
     if (sendFailure != null) {
@@ -68,6 +77,21 @@ class FakeTransport implements PugTransport, PugDeviceTransport {
   }
 
   @override
+  Future<HelloResponse> hello(HelloRequest request) async {
+    hellos.add(request);
+    if (helloAnswers.isNotEmpty) {
+      return helloAnswers.removeAt(0)();
+    }
+    return HelloResponse(
+      packages: [
+        for (final MapEntry(key: name, value: minor)
+            in request.requires.entries)
+          HelloPackage(name: name, minor: minor, status: HelloStatus.served),
+      ],
+    );
+  }
+
+  @override
   Future<void> subscribeDevice(PushSubscription subscription) async {
     subscriptions.add(subscription);
   }
@@ -75,6 +99,7 @@ class FakeTransport implements PugTransport, PugDeviceTransport {
 
 /// A [FakeTransport] whose sends hang until [gate] completes, so a test can
 /// hold a flush or an identify in flight across a `reset()` or `destroy()`.
+/// Hello is not gated.
 class GatedTransport extends FakeTransport {
   final Completer<void> gate = Completer<void>();
 

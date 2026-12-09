@@ -92,4 +92,12 @@ class _RecordingTransport implements PugTransport {
 
   @override
   Future<void> identify(IdentifyRequest request) async {}
+
+  @override
+  Future<HelloResponse> hello(HelloRequest request) async => HelloResponse(
+    packages: [
+      for (final MapEntry(key: name, value: minor) in request.requires.entries)
+        HelloPackage(name: name, minor: minor, status: HelloStatus.served),
+    ],
+  );
 }
