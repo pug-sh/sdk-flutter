@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "requires": {
+    "sdk.events.v1": 1,
+    "sdk.profiles.v1": 1
+  },
+  "optional": {}
+}

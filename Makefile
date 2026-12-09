@@ -10,7 +10,7 @@ WELL_KNOWN_PROTO_FILES := google/protobuf/descriptor.proto
 PROTO_MODULE := buf.build/pugsh/pug
 PROTO_COMMIT := 4b577f9e36044955bed2bb8cf15ec0c3
 
-.PHONY: protos sync-protos typed-track check-codegen verify-version format analyze test check ci proto-latest
+.PHONY: protos sync-protos typed-track protocol check-codegen verify-version format analyze test check ci proto-latest
 
 sync-protos:
 	@command -v buf >/dev/null || (echo "buf CLI is required; install: brew install bufbuild/buf/buf" && exit 1)
@@ -46,16 +46,25 @@ protos:
 	find $(PROTO_OUT) -name '*.pbenum.dart' ! -path '$(PROTO_OUT)/buf/validate/validate.pbenum.dart' ! -path '$(PROTO_OUT)/google/protobuf/descriptor.pbenum.dart' ! -path '$(PROTO_OUT)/common/events/v1/options.pbenum.dart' ! -path '$(PROTO_OUT)/public/protocol/v1/protocol.pbenum.dart' -delete
 	rm -f $(PROTO_OUT)/google/protobuf/descriptor.pb.dart
 	$(MAKE) typed-track
+	$(MAKE) protocol
 
 typed-track:
 	dart run tool/generate_track_namespace.dart
 	dart format lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart
 
+# protocol.json names the packages the SDK calls. This copies each one's minor
+# from the vendored table.proto into protocol.json and
+# lib/src/protocol_versions.dart (tool/protocol_table.dart says how).
+protocol:
+	dart run tool/generate_protocol.dart
+	dart format lib/src/protocol_versions.dart
+
 check-codegen:
 	$(MAKE) typed-track
-	@if ! git diff --exit-code -- lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart > /dev/null; then \
-		echo "Codegen drift detected. Run 'make typed-track' and commit the result."; \
-		git diff -- lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart; \
+	$(MAKE) protocol
+	@if ! git diff --exit-code -- lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart protocol.json lib/src/protocol_versions.dart > /dev/null; then \
+		echo "Codegen drift detected. Run 'make typed-track protocol' and commit the result."; \
+		git diff -- lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart protocol.json lib/src/protocol_versions.dart; \
 		exit 1; \
 	fi
 
@@ -81,10 +90,11 @@ test:
 	flutter test
 
 # `check` is the routine local-dev target. It does NOT regenerate protobufs
-# or codegen; instead, `check-codegen` re-runs the typed-track generator and
-# diffs against the committed files, so it catches the case where the proto
-# sources were updated but `make typed-track` was not re-run. Run `make
-# protos` manually before commit when proto sources change.
+# or codegen; instead, `check-codegen` re-runs the typed-track and protocol
+# generators and diffs against the committed files, so it catches the case
+# where the proto sources or protocol.json were updated but the generators
+# were not re-run. Run `make protos` manually before commit when proto
+# sources change.
 check: verify-version check-codegen format analyze test
 
 # `ci` is the strict CI target: regenerates protobufs from scratch and then
