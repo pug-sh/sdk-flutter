@@ -286,12 +286,14 @@ void main() {
 
     unawaited(client.identify('user-1'));
     rig.runCurrent();
-    client.optOutTracking();
+    // Consent leaves, and comes back, while the server is asked again.
+    client
+      ..optOutTracking()
+      ..optInTracking();
     held.complete(identifyHolds());
-    rig.runCurrent();
-    // Consent again, and the gate's next answers, find nothing to send.
-    client.optInTracking();
-    rig.advance(holdRecheckMs);
+    rig
+      ..runCurrent()
+      ..advance(holdRecheckMs);
 
     expect(rig.transport.identifyAttempts, hasLength(1));
     expect(

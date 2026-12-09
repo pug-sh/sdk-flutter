@@ -195,6 +195,11 @@ class PugClient with WidgetsBindingObserver {
   _PendingIdentify? _keptIdentify;
   int _identifyCalls = 0;
 
+  // Counts opt-outs: an identify made before one is no longer the app's to
+  // send, even once consent is granted again. Opting out keeps the identity,
+  // so the anonymous id can't tell.
+  int _optOuts = 0;
+
   /// The client that currently owns each storage namespace.
   ///
   /// `Pug.destroy()` detaches the singleton synchronously but tears down
@@ -361,6 +366,7 @@ class PugClient with WidgetsBindingObserver {
       ),
       profile: profile,
       number: ++_identifyCalls,
+      optOuts: _optOuts,
     );
     // The latest call stands: it replaces a kept one, and is kept itself while
     // identify holds, completing at once.
@@ -415,7 +421,7 @@ class PugClient with WidgetsBindingObserver {
         'Pug identify() finished after the identity was reset; it was not '
         'applied.',
       );
-    } else if (!_consent.isGranted) {
+    } else if (call.optOuts != _optOuts) {
       _options.logger.debug(
         'Pug identify() finished after tracking consent was denied; it was not '
         'applied.',
@@ -486,6 +492,7 @@ class PugClient with WidgetsBindingObserver {
 
   void optOutTracking() {
     _consent.optOut();
+    _optOuts += 1;
     // Denied, Hello asks nothing: no timer, no foreground ask, no call.
     _hello.pause();
     _dropKeptIdentify('tracking consent was denied');
@@ -667,16 +674,18 @@ class PugClient with WidgetsBindingObserver {
   }
 }
 
-/// One identify() call: what it sends, the profile it was made under, and its
-/// place among the calls.
+/// One identify() call: what it sends, the profile it was made under, its
+/// place among the calls, and the opt-outs before it.
 class _PendingIdentify {
   const _PendingIdentify({
     required this.request,
     required this.profile,
     required this.number,
+    required this.optOuts,
   });
 
   final IdentifyRequest request;
   final ProfileState profile;
   final int number;
+  final int optOuts;
 }
