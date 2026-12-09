@@ -661,7 +661,8 @@ void main() {
     },
   );
 
-  clientTest('Pug.flush() leaves a parked batch to the gate', (rig) {
+  // Pug.flush() runs PugClient.flushAll().
+  clientTest('flush() leaves a parked batch parked', (rig) {
     final client = rig.client();
     rig.runCurrent();
     rig.transport.failNextBatch.add('unimplemented');
