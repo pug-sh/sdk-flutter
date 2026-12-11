@@ -2,8 +2,8 @@
 //
 // protocol.json names the packages the SDK calls, by hand; compat.pugs.dev
 // reads it. This reads each one's minor from the vendored version table,
-// proto/public/protocol/v1/table.proto, so the SDK asks Hello for exactly
-// what its vendored protos define, then rewrites protocol.json and
+// proto/public/protocol/v1/table.proto, so the SDK asks CheckCompatibility for
+// exactly what its vendored protos define, then rewrites protocol.json and
 // lib/src/protocol_versions.dart. It is sdk-browser's
 // scripts/protocol.lib.mjs, ported, and like tool/generate_track_namespace.dart
 // it reads the proto source by hand, so it needs neither buf nor protoc.
@@ -12,7 +12,7 @@ import 'dart:convert';
 
 const String _tableFile = 'public/protocol/v1/table.proto';
 const String _tableOption = '[public.protocol.v1.packages]';
-const String _removed = 'STATUS_REMOVED';
+const String _removed = 'PACKAGE_STATUS_REMOVED';
 
 /// Why the table or protocol.json can't be used; the build fails with it.
 class ProtocolTableException implements Exception {
@@ -33,7 +33,7 @@ class TableEntry {
   /// Null when the option gives none.
   final int? minor;
 
-  /// The status's enum name, such as `STATUS_SERVED`.
+  /// The status's enum name, such as `PACKAGE_STATUS_SERVED`.
   final String status;
 }
 
@@ -107,7 +107,7 @@ TableEntry _readOption(String source, Match start) {
 
   final name = fields['name'];
   final minor = fields['minor'];
-  final status = fields['status'] ?? 'STATUS_UNSPECIFIED';
+  final status = fields['status'] ?? 'PACKAGE_STATUS_UNSPECIFIED';
   if (name == null ||
       !name.startsWith('"') ||
       (minor != null && !_integer.hasMatch(minor)) ||

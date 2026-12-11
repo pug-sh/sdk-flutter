@@ -9,7 +9,7 @@ void main() {
       'sdk.events.v1',
     );
     expect(
-      packageOf('/public.protocol.v1.ProtocolService/Hello'),
+      packageOf('/public.protocol.v1.ProtocolService/CheckCompatibility'),
       'public.protocol.v1',
     );
   });

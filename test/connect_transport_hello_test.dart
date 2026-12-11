@@ -39,7 +39,7 @@ void main() {
       apiKey: 'key',
       httpClient: MockClient((request) async {
         captured = request;
-        return proto(protocolpb.HelloResponse().writeToBuffer());
+        return proto(protocolpb.CheckCompatibilityResponse().writeToBuffer());
       }),
     );
 
@@ -49,15 +49,17 @@ void main() {
     expect(captured?.method, 'POST');
     expect(
       captured?.url.toString(),
-      'http://example.com/public.protocol.v1.ProtocolService/Hello',
+      'http://example.com/public.protocol.v1.ProtocolService/CheckCompatibility',
     );
     expect(captured?.headers['content-type'], contains('application/proto'));
     expect(captured?.headers['connect-protocol-version'], '1');
     expect(captured?.headers.containsKey('x-api-key'), isFalse);
-    final sent = protocolpb.HelloRequest.fromBuffer(captured!.bodyBytes);
+    final sent = protocolpb.CheckCompatibilityRequest.fromBuffer(
+      captured!.bodyBytes,
+    );
     expect(sent.sdk, 'sdk-flutter');
     expect(sent.sdkVersion, '0.2.0');
-    expect(sent.requires, {'sdk.events.v1': 1, 'sdk.profiles.v1': 1});
+    expect(sent.requiredMinors, {'sdk.events.v1': 1, 'sdk.profiles.v1': 1});
   });
 
   test('hello maps every status, and an unknown number to unknown', () async {
@@ -87,6 +89,23 @@ void main() {
       ],
     );
   });
+
+  test(
+    'hello reads a minor as the int32 it is, so a negative one stays negative',
+    () async {
+      final answer = await answering(
+        proto([
+          ...packageEntry('sdk.a.v1', minor: 2147483647, status: 1),
+          ...packageEntry('sdk.b.v1', minor: -1, status: 1),
+        ]),
+      ).hello(request);
+
+      expect(
+        [for (final package in answer.packages) package.minor],
+        [2147483647, -1],
+      );
+    },
+  );
 
   test('hello answers unimplemented on a 404', () async {
     await expectLater(
@@ -136,8 +155,9 @@ void main() {
   });
 }
 
-/// One entry of a HelloResponse's packages, written by hand so that any status
-/// number can go on the wire, one the generated enum doesn't know included.
+/// One entry of a CheckCompatibilityResponse's packages, written by hand so
+/// that any status number can go on the wire, one the generated enum doesn't
+/// know included.
 List<int> packageEntry(
   String name, {
   int minor = 1,
@@ -147,7 +167,7 @@ List<int> packageEntry(
   final package =
       CodedBufferWriter()
         ..writeField(1, PbFieldType.OS, name)
-        ..writeField(2, PbFieldType.OU3, minor)
+        ..writeField(2, PbFieldType.O3, minor)
         ..writeField(3, PbFieldType.O3, status);
   if (sunset.isNotEmpty) {
     package.writeField(4, PbFieldType.OS, sunset);

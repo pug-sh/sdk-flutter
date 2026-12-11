@@ -56,18 +56,20 @@ PugClient testClient({
 }
 
 /// A served answer to Hello, for a MockClient server to give before anything
-/// else, or null when [request] is not Hello.
+/// else, or null when [request] is not CheckCompatibility.
 http.Response? answerHello(http.BaseRequest request) {
-  if (!request.url.path.endsWith('/public.protocol.v1.ProtocolService/Hello')) {
+  if (!request.url.path.endsWith(
+    '/public.protocol.v1.ProtocolService/CheckCompatibility',
+  )) {
     return null;
   }
-  final answer = protocolpb.HelloResponse(
+  final answer = protocolpb.CheckCompatibilityResponse(
     packages: [
       for (final name in ['sdk.events.v1', 'sdk.profiles.v1'])
         protocolpb.Package(
           name: name,
           minor: 1,
-          status: protocolpb.Status.STATUS_SERVED,
+          status: protocolpb.PackageStatus.PACKAGE_STATUS_SERVED,
         ),
     ],
   );

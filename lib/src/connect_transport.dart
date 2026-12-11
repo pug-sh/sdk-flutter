@@ -17,7 +17,8 @@ import 'push_models.dart';
 /// Connect RPC procedure paths for the Pug SDK services.
 const String batchCreateProcedure = '/sdk.events.v1.EventsService/BatchCreate';
 const String identifyProcedure = '/sdk.profiles.v1.ProfilesSDKService/Identify';
-const String helloProcedure = '/public.protocol.v1.ProtocolService/Hello';
+const String helloProcedure =
+    '/public.protocol.v1.ProtocolService/CheckCompatibility';
 const String _subscribeProcedure = '/sdk.devices.v1.DevicesService/Subscribe';
 
 /// Connect error codes that will never succeed on retry, so a batch that hits
@@ -123,14 +124,17 @@ class ConnectPugTransport implements PugTransport, PugDeviceTransport {
   Future<HelloResponse> hello(HelloRequest request) async {
     final response = await _unary(
       helloProcedure,
-      protocolpb.HelloRequest(
+      protocolpb.CheckCompatibilityRequest(
         sdk: request.sdk,
         sdkVersion: request.sdkVersion,
-        requires: request.requires.entries,
+        requiredMinors: request.requires.entries,
       ),
       withApiKey: false,
     );
-    final answer = _decodeOrFail(response, protocolpb.HelloResponse.fromBuffer);
+    final answer = _decodeOrFail(
+      response,
+      protocolpb.CheckCompatibilityResponse.fromBuffer,
+    );
     return HelloResponse(
       packages: [
         for (final package in answer.packages)
@@ -138,7 +142,7 @@ class ConnectPugTransport implements PugTransport, PugDeviceTransport {
             name: package.name,
             minor: package.minor,
             status: _helloStatus(package.status),
-            sunset: package.sunset,
+            sunset: package.sunsetDate,
           ),
       ],
     );
@@ -272,13 +276,13 @@ PugTransportException mapConnectError(Object error, StackTrace stackTrace) {
   );
 }
 
-/// Hello's statuses by name; any other, a number newer than this release
-/// included, is unknown.
-HelloStatus _helloStatus(protocolpb.Status status) => switch (status) {
-  protocolpb.Status.STATUS_SERVED => HelloStatus.served,
-  protocolpb.Status.STATUS_DEPRECATED => HelloStatus.deprecated,
-  protocolpb.Status.STATUS_DISABLED => HelloStatus.disabled,
-  protocolpb.Status.STATUS_REMOVED => HelloStatus.removed,
+/// CheckCompatibility's statuses by name; any other, a number newer than this
+/// release included, is unknown.
+HelloStatus _helloStatus(protocolpb.PackageStatus status) => switch (status) {
+  protocolpb.PackageStatus.PACKAGE_STATUS_SERVED => HelloStatus.served,
+  protocolpb.PackageStatus.PACKAGE_STATUS_DEPRECATED => HelloStatus.deprecated,
+  protocolpb.PackageStatus.PACKAGE_STATUS_DISABLED => HelloStatus.disabled,
+  protocolpb.PackageStatus.PACKAGE_STATUS_REMOVED => HelloStatus.removed,
   _ => HelloStatus.unknown,
 };
 

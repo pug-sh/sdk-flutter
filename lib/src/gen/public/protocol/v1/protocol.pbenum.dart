@@ -14,32 +14,32 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-class Status extends $pb.ProtobufEnum {
-  static const Status STATUS_UNSPECIFIED =
-      Status._(0, _omitEnumNames ? '' : 'STATUS_UNSPECIFIED');
-  static const Status STATUS_SERVED =
-      Status._(1, _omitEnumNames ? '' : 'STATUS_SERVED');
-  static const Status STATUS_DEPRECATED =
-      Status._(2, _omitEnumNames ? '' : 'STATUS_DEPRECATED');
-  static const Status STATUS_DISABLED =
-      Status._(3, _omitEnumNames ? '' : 'STATUS_DISABLED');
-  static const Status STATUS_REMOVED =
-      Status._(4, _omitEnumNames ? '' : 'STATUS_REMOVED');
+class PackageStatus extends $pb.ProtobufEnum {
+  static const PackageStatus PACKAGE_STATUS_UNSPECIFIED =
+      PackageStatus._(0, _omitEnumNames ? '' : 'PACKAGE_STATUS_UNSPECIFIED');
+  static const PackageStatus PACKAGE_STATUS_SERVED =
+      PackageStatus._(1, _omitEnumNames ? '' : 'PACKAGE_STATUS_SERVED');
+  static const PackageStatus PACKAGE_STATUS_DEPRECATED =
+      PackageStatus._(2, _omitEnumNames ? '' : 'PACKAGE_STATUS_DEPRECATED');
+  static const PackageStatus PACKAGE_STATUS_DISABLED =
+      PackageStatus._(3, _omitEnumNames ? '' : 'PACKAGE_STATUS_DISABLED');
+  static const PackageStatus PACKAGE_STATUS_REMOVED =
+      PackageStatus._(4, _omitEnumNames ? '' : 'PACKAGE_STATUS_REMOVED');
 
-  static const $core.List<Status> values = <Status>[
-    STATUS_UNSPECIFIED,
-    STATUS_SERVED,
-    STATUS_DEPRECATED,
-    STATUS_DISABLED,
-    STATUS_REMOVED,
+  static const $core.List<PackageStatus> values = <PackageStatus>[
+    PACKAGE_STATUS_UNSPECIFIED,
+    PACKAGE_STATUS_SERVED,
+    PACKAGE_STATUS_DEPRECATED,
+    PACKAGE_STATUS_DISABLED,
+    PACKAGE_STATUS_REMOVED,
   ];
 
-  static final $core.List<Status?> _byValue =
+  static final $core.List<PackageStatus?> _byValue =
       $pb.ProtobufEnum.$_initByValueList(values, 4);
-  static Status? valueOf($core.int value) =>
+  static PackageStatus? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
-  const Status._(super.value, super.name);
+  const PackageStatus._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

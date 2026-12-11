@@ -229,12 +229,14 @@ class Hello implements Gate {
     final detail = _detail(failure);
     if (_answer == null && _failures == 1) {
       _logger.warn(
-        'Hello failed ($detail); nothing is sent until the server answers. '
-        'Retrying in $delayMs ms; until it answers, failures are logged at '
-        'debug level',
+        'CheckCompatibility failed ($detail); nothing is sent until the '
+        'server answers. Retrying in $delayMs ms; until it answers, failures '
+        'are logged at debug level',
       );
     } else {
-      _logger.debug('Hello failed ($detail); retrying in $delayMs ms');
+      _logger.debug(
+        'CheckCompatibility failed ($detail); retrying in $delayMs ms',
+      );
     }
     _schedule(delayMs);
   }
@@ -292,7 +294,8 @@ class Hello implements Gate {
     if (packages == null) {
       return _olderServer(
         package,
-        "this server doesn't answer Hello, so it is older than $_sdk supports",
+        "this server doesn't answer CheckCompatibility, so it is older than "
+        '$_sdk supports',
       );
     }
     final need = _requires[package] ?? 1;
@@ -359,9 +362,9 @@ class Hello implements Gate {
     final package = entry.name;
     final notice =
         entry.sunset.isEmpty
-            ? 'has deprecated $package'
-            : 'will stop serving $package after ${entry.sunset}';
-    return 'this server $notice; upgrade $_sdkName. $_compat$package';
+            ? 'this server has deprecated $package'
+            : 'pug releases from ${entry.sunset} may stop serving $package';
+    return '$notice; upgrade $_sdkName. $_compat$package';
   }
 
   void _schedule(int delayMs) {

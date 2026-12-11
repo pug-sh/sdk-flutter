@@ -185,7 +185,7 @@ void main() {
       expect(hello.allows(events), isTrue);
 
       expect(rig.logger.warnings, [
-        'this server will stop serving sdk.events.v1 after 2027-06-01; '
+        'pug releases from 2027-06-01 may stop serving sdk.events.v1; '
             'upgrade sdk-flutter. https://compat.pugs.dev/#sdk.events.v1',
         'this server has deprecated sdk.profiles.v1; upgrade sdk-flutter. '
             'https://compat.pugs.dev/#sdk.profiles.v1',
@@ -203,14 +203,14 @@ void main() {
     expect(hello.allows(events), isFalse);
     expect(hello.allows(profiles), isFalse);
     expect(rig.logger.errors, [
-      "holding events: this server doesn't answer Hello, so it is older than "
-          '$sdk supports. They are kept (up to 1000) and sent once the server '
-          'is upgraded. https://compat.pugs.dev/#sdk-flutter',
-      "holding identify: this server doesn't answer Hello, so it is older "
-          'than $sdk supports. The latest identify is kept and sent once the '
-          'server is upgraded. https://compat.pugs.dev/#sdk-flutter',
+      "holding events: this server doesn't answer CheckCompatibility, so it "
+          'is older than $sdk supports. They are kept (up to 1000) and sent '
+          'once the server is upgraded. https://compat.pugs.dev/#sdk-flutter',
+      "holding identify: this server doesn't answer CheckCompatibility, so it "
+          'is older than $sdk supports. The latest identify is kept and sent '
+          'once the server is upgraded. https://compat.pugs.dev/#sdk-flutter',
     ]);
-    // An answer, not a failure: nothing says Hello failed.
+    // An answer, not a failure: nothing says CheckCompatibility failed.
     expect(rig.logger.warnings, isEmpty);
   });
 
@@ -274,12 +274,13 @@ void main() {
     rig.advance(5000);
 
     expect(rig.logger.warnings, [
-      'Hello failed (unavailable: scripted); nothing is sent until the server '
-          'answers. Retrying in 5000 ms; until it answers, failures are logged '
-          'at debug level',
+      'CheckCompatibility failed (unavailable: scripted); nothing is sent '
+          'until the server answers. Retrying in 5000 ms; until it answers, '
+          'failures are logged at debug level',
     ]);
     expect(rig.logger.debugs, [
-      'Hello failed (deadline_exceeded: scripted); retrying in 10000 ms',
+      'CheckCompatibility failed (deadline_exceeded: scripted); retrying in '
+          '10000 ms',
     ]);
   });
 
@@ -298,7 +299,7 @@ void main() {
     // The third ask fails as a first failure would: 5 s again, not 10.
     expect(rig.transport.helloTimes, [0, 5000, 305000]);
     expect(rig.logger.debugs, [
-      'Hello failed (unavailable: scripted); retrying in 5000 ms',
+      'CheckCompatibility failed (unavailable: scripted); retrying in 5000 ms',
     ]);
   });
 
@@ -313,7 +314,7 @@ void main() {
 
     expect(hello.allows(events), isTrue);
     expect(rig.logger.debugs, [
-      'Hello failed (unavailable: scripted); retrying in 5000 ms',
+      'CheckCompatibility failed (unavailable: scripted); retrying in 5000 ms',
     ]);
     expect(rig.logger.warnings, isEmpty);
     // It retries on the failure backoff.
@@ -776,15 +777,15 @@ void main() {
     expect(transport.helloTimes, [0, 5000, 15000]);
     expect(hello.allows(events), isFalse);
     expect(rig.logger.warnings, [
-      'Hello failed (UnimplementedError); nothing is sent until the server '
-          'answers. Retrying in 5000 ms; until it answers, failures are logged '
-          'at debug level',
+      'CheckCompatibility failed (UnimplementedError); nothing is sent until '
+          'the server answers. Retrying in 5000 ms; until it answers, failures '
+          'are logged at debug level',
     ]);
     expect(rig.logger.debugs, [
-      'Hello failed (UnimplementedError); retrying in 10000 ms',
-      'Hello failed (UnimplementedError); retrying in 20000 ms',
+      'CheckCompatibility failed (UnimplementedError); retrying in 10000 ms',
+      'CheckCompatibility failed (UnimplementedError); retrying in 20000 ms',
     ]);
-    // Never "older than Hello": that would log a hold.
+    // Never "older than CheckCompatibility": that would log a hold.
     expect(rig.logger.errors, isEmpty);
   });
 }

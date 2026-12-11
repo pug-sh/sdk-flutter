@@ -36,13 +36,13 @@ dependencies:
 
 ### Upgrading to 0.3.0
 
-- Every send now waits for the server's `Hello` to say it may go out (see
-  [Server Compatibility](#server-compatibility)). The hosted service serves
-  `Hello`, so nothing changes there.
+- Every send now waits for the server's `CheckCompatibility` answer to say it
+  may go out (see [Server Compatibility](#server-compatibility)). The hosted
+  service serves `CheckCompatibility`, so nothing changes there.
 - A self-hosted server, and its workers, must first be upgraded to a release
-  that serves `Hello`, with `/public.protocol.v1.ProtocolService/` routed to
-  it. Against an older server this release holds every event and identify, and
-  logs why.
+  that serves `CheckCompatibility`, with `/public.protocol.v1.ProtocolService/`
+  routed to it. Against an older server this release holds every event and
+  identify, and logs why.
 - A custom `PugTransport` must implement `hello`, as
   [Custom Transport Or Storage](#custom-transport-or-storage) shows.
 - `Pug.destroy()` keeps queued events on the device while the server can't take
@@ -422,11 +422,11 @@ Pug.track.notificationClicked(
 ## Server Compatibility
 
 Once it has started, the SDK asks the server which API versions it serves: one
-small `Hello` request, without the API key, to the same endpoint as events. No
-call waits for the answer, but nothing is sent until it says it may be. The
-answer is kept in memory only, so each launch asks again. Against a server too
-old for this release, the SDK holds what it would otherwise lose, rather than
-send what the server would drop:
+small `CheckCompatibility` request, without the API key, to the same endpoint
+as events. No call waits for the answer, but nothing is sent until it says it
+may be. The answer is kept in memory only, so each launch asks again. Against a
+server too old for this release, the SDK holds what it would otherwise lose,
+rather than send what the server would drop:
 
 - Events stay queued, up to `BatchConfig.maxQueueSize` (1000 by default; past
   that the oldest are dropped), and are sent once the server is upgraded. Like
@@ -438,7 +438,7 @@ send what the server would drop:
   default logger prints nothing, so it also goes to `debugPrint`:
 
   ```text
-  [Pug][error] holding events: this server doesn't answer Hello, so it is older than sdk-flutter 0.3.0 supports. They are kept (up to 1000) and sent once the server is upgraded. https://compat.pugs.dev/#sdk-flutter
+  [Pug][error] holding events: this server doesn't answer CheckCompatibility, so it is older than sdk-flutter 0.3.0 supports. They are kept (up to 1000) and sent once the server is upgraded. https://compat.pugs.dev/#sdk-flutter
   ```
 
   Once the server catches up, a debug message says so and everything held goes
@@ -455,14 +455,14 @@ after an hour, and whenever the server answers one with `unimplemented`.
 Nothing asks while tracking consent is denied, or in dry run.
 
 **Self-hosted:** upgrade your pug server, and its workers with it, to a release
-that serves `Hello` before moving to pug_flutter 0.3.0 or later. Route
-`/public.protocol.v1.ProtocolService/` to the server like the other API paths:
-a proxy that answers 404 there makes a current server look older than `Hello`,
-and the SDK holds everything. To check, this should answer with JSON listing
-the server's packages:
+that serves `CheckCompatibility` before moving to pug_flutter 0.3.0 or later.
+Route `/public.protocol.v1.ProtocolService/` to the server like the other API
+paths: a proxy that answers 404 there makes a current server look older than
+`CheckCompatibility`, and the SDK holds everything. To check, this should
+answer with JSON listing the server's packages:
 
 ```sh
-curl 'https://pug.example.com/public.protocol.v1.ProtocolService/Hello?connect=v1&encoding=json&message=%7B%7D'
+curl 'https://pug.example.com/public.protocol.v1.ProtocolService/CheckCompatibility?connect=v1&encoding=json&message=%7B%7D'
 ```
 
 ## Custom HTTP Client
@@ -486,7 +486,7 @@ On Android, `CronetClient.defaultCronetEngine()` from `cronet_http` does the sam
 ## Custom Transport Or Storage
 
 Use a custom transport in tests or when embedding the SDK in a constrained
-runtime. It also answers for the server's `Hello` (see
+runtime. It also answers for the server's `CheckCompatibility` (see
 [Server Compatibility](#server-compatibility)): return the server's answer, or
 throw a `PugTransportException` with code `unimplemented` when the server
 answers 404, which holds everything. A test transport can serve every package
