@@ -1,12 +1,26 @@
-edition = "2023";
+edition = "2024";
 package common.events.v1;
 
 import "common/events/v1/options.proto";
+import option "google/protobuf/cpp_features.proto";
+
+// The Flutter SDK discovers these messages from unprefixed source declarations.
+option features.default_symbol_visibility = EXPORT_TOP_LEVEL;
+option features.enforce_naming_style = STYLE2026;
+option features.(pb.cpp).string_type = STRING;
+option features.(pb.cpp).enum_name_uses_string_view = false;
 
 option go_package = "github.com/pug-sh/pug/internal/gen/proto/common/events/v1;commoneventsv1";
 
 // Social events.
 
+// Common `content_type` values: "article", "product", "image", "video",
+// "link". Common `method` values: "copy_link", "email", "sms", "whatsapp",
+// "facebook", "x", "linkedin". `item_id` is the shared item's own
+// identifier, such as a product or post id.
 message ShareProperties {
   option (common.events.v1.kind) = "share";
+  string content_type = 1;
+  string method = 2;
+  string item_id = 3;
 }

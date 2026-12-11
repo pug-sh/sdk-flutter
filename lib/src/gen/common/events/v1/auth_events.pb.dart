@@ -16,8 +16,16 @@ import 'package:protobuf/protobuf.dart' as $pb;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
+/// `method` is how the person signed up. Common values: "email", "google",
+/// "github", "apple", "sso" (an organization's SAML or OIDC identity provider).
 class SignupProperties extends $pb.GeneratedMessage {
-  factory SignupProperties() => create();
+  factory SignupProperties({
+    $core.String? method,
+  }) {
+    final result = create();
+    if (method != null) result.method = method;
+    return result;
+  }
 
   SignupProperties._();
 
@@ -33,6 +41,7 @@ class SignupProperties extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'common.events.v1'),
       createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'method')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -53,10 +62,27 @@ class SignupProperties extends $pb.GeneratedMessage {
   static SignupProperties getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<SignupProperties>(create);
   static SignupProperties? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get method => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set method($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMethod() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMethod() => $_clearField(1);
 }
 
+/// `method` is how the person signed in. Common values: "email", "google",
+/// "github", "apple", "sso" (an organization's SAML or OIDC identity provider).
 class SigninProperties extends $pb.GeneratedMessage {
-  factory SigninProperties() => create();
+  factory SigninProperties({
+    $core.String? method,
+  }) {
+    final result = create();
+    if (method != null) result.method = method;
+    return result;
+  }
 
   SigninProperties._();
 
@@ -72,6 +98,7 @@ class SigninProperties extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'common.events.v1'),
       createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'method')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -92,6 +119,15 @@ class SigninProperties extends $pb.GeneratedMessage {
   static SigninProperties getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<SigninProperties>(create);
   static SigninProperties? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get method => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set method($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMethod() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMethod() => $_clearField(1);
 }
 
 class SignoutProperties extends $pb.GeneratedMessage {

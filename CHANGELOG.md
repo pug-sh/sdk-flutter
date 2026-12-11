@@ -22,6 +22,11 @@
   take them yet, or before its first answer, where it used to discard them;
   the next `Pug.init()` sends them.
 * In dry run, `Pug.identify()` is no longer sent, as nothing else is.
+* 28 well-known events gain optional properties, such as `planName`,
+  `productName`, `messageType` and `method`, from `buf.build/pugsh/pug` at
+  `469145e8`: the `Pug.track` methods take them as optional named parameters,
+  and `wellKnownEventSchemas` lists them. Nothing a caller already sends
+  changes.
 * A self-hosted server, and its workers, must first be upgraded to a release
   that serves `CheckCompatibility`, with `/public.protocol.v1.ProtocolService/`
   routed to it like the other API paths. Against an older server this release

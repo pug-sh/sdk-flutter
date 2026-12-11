@@ -8,7 +8,7 @@ WELL_KNOWN_PROTO_FILES := google/protobuf/descriptor.proto
 # touch BSR (proto/ + lib/src/gen are committed). To bump: `make proto-latest` for the newest
 # commit, set PROTO_COMMIT below, then `make sync-protos && make protos` and review the diff.
 PROTO_MODULE := buf.build/pugsh/pug
-PROTO_COMMIT := 4b577f9e36044955bed2bb8cf15ec0c3
+PROTO_COMMIT := 469145e8b75c4c4eab9c3632a609848c
 
 .PHONY: protos sync-protos typed-track protocol check-codegen verify-version format analyze test check ci proto-latest
 
