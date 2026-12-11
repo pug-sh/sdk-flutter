@@ -719,8 +719,8 @@ void main() {
     expect(others, 2);
     expect(fresh.value, isTrue);
     expect(rig.logger.errors, [
-      'Pug Hello change listener failed.',
-      'Pug Hello change listener failed.',
+      'Pug CheckCompatibility change listener failed.',
+      'Pug CheckCompatibility change listener failed.',
     ]);
   });
 

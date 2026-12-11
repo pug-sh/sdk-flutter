@@ -12,7 +12,8 @@ import 'test_support.dart';
 const int hour = 3600000;
 const int holdRecheckMs = 300000;
 const String parked =
-    'Pug batch send failed; it will be retried once Hello is asked again.';
+    'Pug batch send failed; it will be retried once CheckCompatibility is '
+    'asked again.';
 
 void main() {
   clientTest('asks Hello once state is restored, without blocking calls', (

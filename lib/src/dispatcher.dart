@@ -247,8 +247,8 @@ class EventDispatcher {
         // decides nothing: the batch waits at the head of the queue for the
         // gate to settle again.
         _logger.warn(
-          'Pug batch send failed; it will be retried once Hello is asked '
-          'again.',
+          'Pug batch send failed; it will be retried once CheckCompatibility '
+          'is asked again.',
         );
         _queue.rollback();
         _park();
@@ -286,8 +286,8 @@ class EventDispatcher {
         }
         if (!fresh) {
           _logger.warn(
-            'Pug event send failed; it will be retried once Hello is asked '
-            'again.',
+            'Pug event send failed; it will be retried once CheckCompatibility '
+            'is asked again.',
           );
           _queue.push(event);
           _park();

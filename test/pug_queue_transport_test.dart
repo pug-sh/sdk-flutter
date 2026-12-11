@@ -1014,7 +1014,11 @@ void main() {
 
   group('the dispatcher consults the gate', () {
     const parked =
-        'Pug batch send failed; it will be retried once Hello is asked again.';
+        'Pug batch send failed; it will be retried once CheckCompatibility is '
+        'asked again.';
+    const parkedEvent =
+        'Pug event send failed; it will be retried once CheckCompatibility is '
+        'asked again.';
 
     dispatcherTest('held events are kept and nothing is sent', (rig) {
       final dispatcher = rig.dispatcher(gate: FakeGate(open: false));
@@ -1334,6 +1338,7 @@ void main() {
       rig.runCurrent();
 
       expect(rig.transport.calls, [kinds(0, 1), kinds(0, 2)]);
+      expect(rig.logger.warnings, [parkedEvent]);
     });
 
     dispatcherTest('destroy during the re-ask of a batch answered '

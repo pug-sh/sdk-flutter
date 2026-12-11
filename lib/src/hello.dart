@@ -202,7 +202,11 @@ class Hello implements Gate {
       try {
         listener();
       } catch (error, stackTrace) {
-        _logger.error('Pug Hello change listener failed.', error, stackTrace);
+        _logger.error(
+          'Pug CheckCompatibility change listener failed.',
+          error,
+          stackTrace,
+        );
       }
     }
     ask.settle(fresh: answer != null);
