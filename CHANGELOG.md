@@ -12,10 +12,10 @@
   `PugTransportException` with code `unimplemented` when the server answers
   404. `HelloRequest`, `HelloResponse`, `HelloPackage` and `HelloStatus` are
   new.
-* The SDK asks the server's `Hello` after `start()`, without the API key, and
-  sends events and `identify` only while the answer lets them run. Against a
-  server too old for this release it keeps them, events on the device and the
-  latest `identify` in memory, and logs why once, with
+* The SDK asks the server's `CheckCompatibility` after `start()`, without the
+  API key, and sends events and `identify` only while the answer lets them
+  run. Against a server too old for this release it keeps them, events on the
+  device and the latest `identify` in memory, and logs why once, with
   `https://compat.pugs.dev/#sdk-flutter`. With the default logger, that error
   also goes to `debugPrint`.
 * `Pug.destroy()` keeps queued events on the device while the server can't
@@ -23,9 +23,9 @@
   the next `Pug.init()` sends them.
 * In dry run, `Pug.identify()` is no longer sent, as nothing else is.
 * A self-hosted server, and its workers, must first be upgraded to a release
-  that serves `Hello`, with `/public.protocol.v1.ProtocolService/` routed to it
-  like the other API paths. Against an older server this release holds every
-  event and identify.
+  that serves `CheckCompatibility`, with `/public.protocol.v1.ProtocolService/`
+  routed to it like the other API paths. Against an older server this release
+  holds every event and identify.
 
 ## 0.2.0
 
