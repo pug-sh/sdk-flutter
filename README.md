@@ -441,9 +441,9 @@ rather than send what the server would drop:
   call. At most two calls are kept: the oldest one an earlier launch left
   waiting, which goes first, and the newest, which any newer call replaces.
   `Pug.destroy()` still clears the identity, so a call goes with the anonymous
-  ID it was made under, and the next launch stays anonymous. `Pug.reset()`
-  removes the calls, and so do opting out and tracking consent denied at
-  start.
+  ID it was made under, unless an identify has landed under that ID before it
+  goes, and the next launch stays anonymous. `Pug.reset()` removes the calls,
+  and so do opting out and tracking consent denied at start.
 - An error in the log says why, once, with a link to what to do about it. The
   default logger prints nothing, so it also goes to `debugPrint`:
 

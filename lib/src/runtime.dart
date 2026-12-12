@@ -467,15 +467,10 @@ class PugClient with WidgetsBindingObserver {
 
   // Only the first identify() links the anonymous history to the user, so a
   // call leaves out its anonymous id and device id once an identify has landed
-  // under that id: the identity still has it, now with an external id, or one
-  // landed this launch, which the identity can't tell once destroy() in an
-  // earlier launch moved it on. Decided as the call is sent, since a kept or
-  // restored call can wait behind the call that links it.
+  // under that id. Decided as the call is sent, since a kept or restored call
+  // can wait behind the call that links it.
   IdentifyRequest _requestFor(_PendingIdentify call) {
-    final profile = _identity.resolveProfile();
-    final landed =
-        _landedAnonymousIds.contains(call.anonymousId) ||
-        (profile.anonymousId == call.anonymousId && profile.externalId != null);
+    final landed = _landedUnder(call);
     return IdentifyRequest(
       projectId: projectId,
       externalId: call.externalId,
@@ -483,6 +478,40 @@ class PugClient with WidgetsBindingObserver {
       deviceId: landed ? null : call.deviceId,
       traits: call.traits,
     );
+  }
+
+  // Whether an identify has landed under the call's anonymous id: the identity
+  // still has it, now with an external id, or one landed this launch, which
+  // the identity can't tell once destroy() in an earlier launch moved it on.
+  // An empty id is one destroy() stored as landed, before it cleared the
+  // identity that recorded it.
+  bool _landedUnder(_PendingIdentify call) {
+    if (call.anonymousId.isEmpty ||
+        _landedAnonymousIds.contains(call.anonymousId)) {
+      return true;
+    }
+    final profile = _identity.resolveProfile();
+    return profile.anonymousId == call.anonymousId &&
+        profile.externalId != null;
+  }
+
+  // destroy() is about to clear the identity, the one record that an identify
+  // landed under a held call's anonymous id, so such a call is stored without
+  // its ids: the next launch sends it as a direct identify after a landed one
+  // goes. Only a rewrite is saved: otherwise the store already matches memory,
+  // or, in a dryRun launch, which restores nothing, isn't this launch's.
+  void _dropLandedIds() {
+    _PendingIdentify? withoutLanded(_PendingIdentify? call) =>
+        call != null && _landedUnder(call) ? call.withoutIds() : call;
+    final restored = withoutLanded(_restoredIdentify);
+    final kept = withoutLanded(_keptIdentify);
+    if (identical(restored, _restoredIdentify) &&
+        identical(kept, _keptIdentify)) {
+      return;
+    }
+    _restoredIdentify = restored;
+    _keptIdentify = kept;
+    _saveKept();
   }
 
   /// Sends [call] and applies it once it lands. Answered unimplemented, it may
@@ -805,6 +834,7 @@ class PugClient with WidgetsBindingObserver {
         }
         if (ownsStorage) {
           _storageOwners.remove(_storageOwnerKey);
+          _dropLandedIds();
           _identity.clear();
           _campaign.clear();
           if (keepQueue) {
@@ -908,6 +938,19 @@ class _PendingIdentify {
 
   /// The profile it was made under, as the link needs it.
   ProfileState get profile => ProfileState(anonymousId: anonymousId);
+
+  /// The call with no anonymous id or device id, as destroy() stores it once
+  /// an identify has landed under its id. An empty id links nothing.
+  _PendingIdentify withoutIds() => _PendingIdentify(
+    externalId: externalId,
+    traits: traits,
+    anonymousId: '',
+    deviceId: '',
+    launchAnonymousId: launchAnonymousId,
+    number: number,
+    optOuts: optOuts,
+    restored: restored,
+  );
 
   /// The call as a later launch reads it back.
   StoredIdentify get stored => StoredIdentify(

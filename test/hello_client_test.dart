@@ -681,6 +681,57 @@ void main() {
     expect(rig.storage.getString(keptIdentifyKey), isNull);
   });
 
+  clientTest('a call kept after an identify landed goes without its anonymous '
+      'id after destroy', (rig) {
+    final client = landThenKeep(rig, rig.async);
+    expect(rig.keptCalls().single.anonymousId, isNotEmpty);
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+
+    // Clearing the identity loses the record that user-1 landed under its id.
+    expect(destroyed.done, isTrue);
+    expect(rig.keptCalls(), [
+      const StoredIdentify(
+        externalId: 'user-2',
+        traits: {},
+        anonymousId: '',
+        deviceId: '',
+      ),
+    ]);
+    rig
+      ..answerNextHello(servingAll())
+      ..client()
+      ..runCurrent();
+    final sent = rig.transport.identifyAttempts.last;
+    expect(
+      [sent.externalId, sent.anonymousId, sent.deviceId],
+      ['user-2', null, null],
+    );
+    expect(rig.externalId(), isNull);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a call kept after an identify landed goes without its anonymous '
+      'id after a killed process', (rig) {
+    fakeAsync((killed) => landThenKeep(rig, killed));
+    // The identity still tells that user-1 landed, so the call keeps its id.
+    final anonymousId = readProfile(rig.storage)['anonymousId'];
+    expect(rig.keptCalls().single.anonymousId, anonymousId);
+
+    rig
+      ..answerNextHello(servingAll())
+      ..client()
+      ..runCurrent();
+    final sent = rig.transport.identifyAttempts.last;
+    expect(
+      [sent.externalId, sent.anonymousId, sent.deviceId],
+      ['user-2', null, null],
+    );
+    expect(rig.externalId(), 'user-2');
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
   clientTest('a second stored identify answered unimplemented after destroy '
       'is kept', (rig) {
     // Both were made under anon-1, which destroy() then cleared.
@@ -1478,6 +1529,24 @@ void main() {
 /// A client test, run under fakeAsync on a [ClientRig] of its own.
 void clientTest(String name, void Function(ClientRig rig) body) {
   test(name, () => fakeAsync((async) => body(ClientRig(async))));
+}
+
+/// user-1 lands under a new client's anonymous id. An hour on, the next event
+/// refreshes Hello's answer, which now holds identify, so identify('user-2')
+/// is kept. The client runs on [async]'s clock.
+PugClient landThenKeep(ClientRig rig, FakeAsync async) {
+  rig.answerNextHello(servingAll());
+  final client = rig.client(clockOn: async);
+  async.flushMicrotasks();
+  unawaited(client.identify('user-1'));
+  async.flushMicrotasks();
+  rig.answerNextHello(identifyHolds());
+  async.elapse(const Duration(milliseconds: hour));
+  client.track('a');
+  async.flushMicrotasks();
+  unawaited(client.identify('user-2'));
+  async.flushMicrotasks();
+  return client;
 }
 
 /// One client test's transport, storage and logger, on fakeAsync's clock.
