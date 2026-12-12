@@ -225,6 +225,11 @@ class PugClient with WidgetsBindingObserver {
       // the install branch's prior-state probe would otherwise see this
       // launch's own state and read a fresh install as an upgrade-in-place.
       _install.check();
+      // Before anything can flush: a denied consent, stored or by default, also
+      // covers what an earlier launch left queued.
+      if (!_consent.isGranted) {
+        _dropQueue();
+      }
       _lifecycle.syncInitialState(_lifecycleBinding?.lifecycleState);
       _dispatcher.scheduleFlush();
     } catch (error, stackTrace) {
@@ -351,7 +356,23 @@ class PugClient with WidgetsBindingObserver {
 
   void optInTracking() => _consent.optIn();
 
-  void optOutTracking() => _consent.optOut();
+  void optOutTracking() {
+    _consent.optOut();
+    _dropQueue();
+  }
+
+  /// A denied consent covers what was queued before it too: those events go
+  /// unsent. Only the namespace's owner removes the stored queue, which before
+  /// [start] or after [destroy] may be another live client's.
+  void _dropQueue() {
+    final dropped = _dispatcher.clear(removeStored: _ownsStorage);
+    if (dropped > 0) {
+      final events = dropped == 1 ? '1 unsent event' : '$dropped unsent events';
+      _options.logger.debug(
+        'Pug dropped $events because tracking consent is denied.',
+      );
+    }
+  }
 
   Future<void> flush() => _dispatcher.flush();
 
@@ -445,6 +466,7 @@ class PugClient with WidgetsBindingObserver {
         }
         if (ownsStorage) {
           _storageOwners.remove(_storageOwnerKey);
+          _ownsStorage = false;
           _identity.clear();
           _campaign.clear();
           _storage.remove(_keys.queue);

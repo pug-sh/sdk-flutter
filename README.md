@@ -179,6 +179,11 @@ Tracking consent gates event capture: `Pug.track(...)`, the typed
 lifecycle/page-view events are dropped while consent is denied,
 and resume once it is granted.
 
+Denying consent also drops the events already queued, unsent, from memory and
+from storage: at `Pug.optOutTracking()`, and at `Pug.init(...)` whenever
+consent starts out denied, by a stored choice or by default. A later opt-in
+sends nothing queued before the denial.
+
 Consent is **granted** by default. To start denied (for example, until the user
 accepts a consent prompt) and persist their choice across launches:
 
@@ -199,7 +204,7 @@ Flip consent at runtime:
 
 ```dart
 Pug.optInTracking(); // grant: events flow
-Pug.optOutTracking(); // deny: events are dropped
+Pug.optOutTracking(); // deny: queued and new events are dropped
 
 Pug.isTrackingEnabled(); // a bool (consent only; independent of dryRun)
 Pug.getTrackingConsent(); // TrackingConsent.granted or TrackingConsent.denied

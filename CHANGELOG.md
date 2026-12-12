@@ -7,6 +7,12 @@
   on Linux uname's name, release and build. Filters and breakdowns on the old
   values miss the new events, except any sent when the SDK could not read the
   version, which still carry Dart's line.
+* Denying tracking consent drops the events already queued, unsent, as the
+  Android and iOS SDKs do. `Pug.optOutTracking()` drops them from memory and
+  from storage, and `Pug.init()` drops what an earlier launch left queued
+  whenever consent starts out denied, by a stored choice or by default. They
+  used to stay queued and go out with the next flush, consent denied or not.
+  A batch already in flight when consent is denied is not retried.
 
 ## 0.2.0
 

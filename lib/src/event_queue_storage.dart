@@ -67,6 +67,19 @@ class PugEventQueue {
 
   List<Event> peekUnlocked() => List<Event>.unmodifiable(_unlocked);
 
+  /// Drops every event, the locked batch included, and returns how many there
+  /// were. The stored queue goes too, unless [removeStored] is false or another
+  /// owner holds the key now (see [detachStorage]).
+  int clear({bool removeStored = true}) {
+    final dropped = totalSize;
+    _unlocked.clear();
+    _locked = <Event>[];
+    if (removeStored && !_detached) {
+      _storage.remove(key);
+    }
+    return dropped;
+  }
+
   void dispose() {
     _persist();
   }
