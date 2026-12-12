@@ -147,6 +147,40 @@ void main() {
     expect(logger.warnings, contains(contains('full during flush')));
   });
 
+  test('clearing drops everything, the locked batch included', () {
+    final storage = MemoryPugStorage();
+    final queue = PugEventQueue(
+      key: 'queue',
+      storage: storage,
+      logger: const NoopPugLogger(),
+      maxQueueSize: 10,
+    );
+    queue.push(fakeEvent('one'));
+    queue.push(fakeEvent('two'));
+    queue.push(fakeEvent('three'));
+    queue.lock(1);
+
+    expect(queue.clear(), 3);
+    expect(queue.totalSize, 0);
+    expect(storage.getString('queue'), isNull);
+  });
+
+  test('clearing a detached queue leaves storage alone', () {
+    final storage = MemoryPugStorage();
+    final queue = PugEventQueue(
+      key: 'queue',
+      storage: storage,
+      logger: const NoopPugLogger(),
+      maxQueueSize: 10,
+    );
+    queue.push(fakeEvent('one'));
+    final stored = storage.getString('queue');
+    queue.detachStorage();
+
+    expect(queue.clear(), 1);
+    expect(storage.getString('queue'), stored);
+  });
+
   test(
     'identify does not resurrect an identity reset during its await',
     () async {

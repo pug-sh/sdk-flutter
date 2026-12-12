@@ -45,6 +45,10 @@ class EventDispatcher {
   bool _disposed = false;
   bool _released = false;
 
+  // Bumped by clear(), so a send that was in flight then can tell its events
+  // were dropped: there is nothing to commit, put back or retry.
+  int _generation = 0;
+
   PugEventQueue get queue => _queue;
 
   /// Counts locked events too: a batch that is in flight when `destroy()` runs
@@ -104,6 +108,15 @@ class EventDispatcher {
     _flushTimer?.cancel();
   }
 
+  /// Drops every queued event, a batch in flight included, and returns how
+  /// many there were. [removeStored] is false when the caller doesn't own the
+  /// storage namespace, whose stored queue is then another client's.
+  int clear({required bool removeStored}) {
+    _generation += 1;
+    _flushTimer?.cancel();
+    return _queue.clear(removeStored: removeStored);
+  }
+
   /// Another client has taken over this queue's storage namespace and has
   /// already adopted its persisted events: stop sending, so they are not
   /// delivered twice, and stop persisting, so the new owner's writes stand.
@@ -129,20 +142,22 @@ class EventDispatcher {
     if (_disposed || _released || _dryRun || _queue.size == 0) {
       return;
     }
+    final generation = _generation;
     try {
       final events = _queue.lock(_batch.maxSize);
       if (events.isEmpty) {
         return;
       }
       await _transport.sendBatch(events);
-      // destroy() can land across the await; committing or rolling back then
-      // re-persists this batch into a queue key it has already purged.
-      if (_disposed) {
+      // destroy() or a consent purge can land across the await, and has
+      // already dealt with this batch: committing or rolling back then writes
+      // it back into a queue key that was purged.
+      if (_disposed || generation != _generation) {
         return;
       }
       _queue.commit();
     } on PugTransportException catch (error, stackTrace) {
-      if (!_disposed) {
+      if (!_disposed && generation == _generation) {
         if (error.isPermanent) {
           _logger.error('Pug dropped a permanently rejected batch.', error);
           _queue.commit();
@@ -162,7 +177,7 @@ class EventDispatcher {
         error,
         stackTrace,
       );
-      if (!_disposed) {
+      if (!_disposed && generation == _generation) {
         _queue.commit();
       }
       _logger.debug(stackTrace.toString());
@@ -170,12 +185,13 @@ class EventDispatcher {
   }
 
   Future<void> _sendImmediateOrQueue(Event event) async {
+    final generation = _generation;
     try {
       await _transport.send(event);
     } on PugTransportException catch (error) {
       if (error.isPermanent) {
         _logger.error('Pug dropped a permanently rejected event.', error);
-      } else if (!_disposed && !_released) {
+      } else if (!_disposed && !_released && generation == _generation) {
         _queue.push(event);
         scheduleFlush(withBackoff: true);
       }
