@@ -191,6 +191,22 @@ void main() {
       ]);
     });
 
+    test('a stored identify is not prior activity', () {
+      // destroy() keeps an identify the server couldn't take yet for the
+      // next launch, so the key alone is no sign of earlier tracking.
+      final storage =
+          MemoryPugStorage()..setString(
+            '__pug_project_kept_identify__',
+            '{"format":1,"calls":[{"externalId":"user-1","traits":{},'
+                '"anonymousId":"anon-1","deviceId":"device-1"}]}',
+          );
+      final client = launch(storage: storage, appVersion: '1.0.0');
+
+      expect(client.queue.peekUnlocked().map((event) => event.kind), [
+        'app_install',
+      ]);
+    });
+
     test('a downgrade is still an update', () {
       final storage = MemoryPugStorage()..setString(_lastVersionKey, '1.1.0');
       final client = launch(storage: storage, appVersion: '1.0.0');

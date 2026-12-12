@@ -17,6 +17,7 @@ import 'events.dart';
 import 'hello.dart';
 import 'identity.dart';
 import 'install_tracker.dart';
+import 'kept_identify_store.dart';
 import 'lifecycle.dart';
 import 'navigation.dart';
 import 'options_normalizer.dart';
@@ -110,6 +111,11 @@ class PugClient with WidgetsBindingObserver {
       ids: _ids,
       config: _options.session,
     );
+    _keptStore = KeptIdentifyStore(
+      storage: _storage,
+      key: _keys.keptIdentify,
+      logger: _options.logger,
+    );
     _campaign = CampaignTracker(
       keys: _keys,
       storage: _storage,
@@ -182,6 +188,7 @@ class PugClient with WidgetsBindingObserver {
   late final EventDispatcher _dispatcher;
   late final TrackingConsentController _consent;
   late final PugIdentity _identity;
+  late final KeptIdentifyStore _keptStore;
   late final CampaignTracker _campaign;
   late final PushManager _push;
   late final NavigationTracker _navigation;
@@ -192,7 +199,8 @@ class PugClient with WidgetsBindingObserver {
   bool _ownsStorage = false;
 
   // The latest identify() while the server can't take it yet, sent once it
-  // can (spec 9.3).
+  // can (spec 9.3). It is stored too, so destroy() and a killed process don't
+  // lose it: the next launch restores it.
   _PendingIdentify? _keptIdentify;
   int _identifyCalls = 0;
 
@@ -256,6 +264,8 @@ class PugClient with WidgetsBindingObserver {
       // the install branch's prior-state probe would otherwise see this
       // launch's own state and read a fresh install as an upgrade-in-place.
       _install.check();
+      // After the install probe, which must not see the profile this resolves.
+      _restoreKeptIdentify();
       _lifecycle.syncInitialState(_lifecycleBinding?.lifecycleState);
       _dispatcher.scheduleFlush();
       // Asked once state is restored, in the background: no call waits for the
@@ -274,6 +284,59 @@ class PugClient with WidgetsBindingObserver {
   void _releaseStorage() {
     _ownsStorage = false;
     _dispatcher.release();
+  }
+
+  // An identify an earlier launch kept comes back as the kept call, and waits
+  // for the server as it did then. A call made before start() is newer, so it
+  // stands.
+  void _restoreKeptIdentify() {
+    // Consent denied at start, recorded or by default, drops it, dryRun
+    // included: the traits can hold personal data, and an identify never goes
+    // out without the consent its events didn't get. identify() is
+    // consent-gated, so memory holds nothing and this removes the stored copy.
+    if (!_consent.isGranted) {
+      _saveKept();
+      return;
+    }
+    // A dryRun launch sends nothing, so it leaves the call stored for a real
+    // one.
+    if (_options.dryRun) {
+      return;
+    }
+    final stored = _keptStore.load();
+    if (stored.isEmpty) {
+      return;
+    }
+    if (_keptIdentify == null) {
+      _keptIdentify = _restoredCall(stored.first);
+      _options.logger.debug(
+        'Pug identify() from an earlier launch waits for the server.',
+      );
+    }
+    _saveKept();
+  }
+
+  // A restored call carries the ids it was made under, unless an identify has
+  // landed under that anonymous id since: then it goes without, as a direct
+  // identify after a landed one does.
+  _PendingIdentify _restoredCall(StoredIdentify stored) {
+    final profile = _identity.resolveProfile();
+    final landed =
+        profile.anonymousId == stored.anonymousId && profile.externalId != null;
+    return _PendingIdentify(
+      request: IdentifyRequest(
+        projectId: projectId,
+        externalId: stored.externalId,
+        anonymousId: landed ? null : stored.anonymousId,
+        deviceId: landed ? null : stored.deviceId,
+        traits: stored.traits,
+      ),
+      profile: ProfileState(anonymousId: stored.anonymousId),
+      deviceId: stored.deviceId,
+      number: ++_identifyCalls,
+      optOuts: _optOuts,
+      restored: true,
+    );
   }
 
   void track(
@@ -354,6 +417,7 @@ class PugClient with WidgetsBindingObserver {
     }
     final profile = _identity.resolveProfile();
     final firstIdentify = profile.externalId == null;
+    final deviceId = _identity.resolveDeviceId();
     final sanitizedTraits = PropertyMapper(
       logger: _options.logger,
     ).mapProperties(traits);
@@ -362,19 +426,22 @@ class PugClient with WidgetsBindingObserver {
         projectId: projectId,
         externalId: externalId,
         anonymousId: firstIdentify ? profile.anonymousId : null,
-        deviceId: firstIdentify ? _identity.resolveDeviceId() : null,
+        deviceId: firstIdentify ? deviceId : null,
         traits: sanitizedTraits,
       ),
       profile: profile,
+      deviceId: deviceId,
       number: ++_identifyCalls,
       optOuts: _optOuts,
     );
     // The latest call stands: it replaces a kept one, and is kept itself while
     // identify holds, completing at once.
-    _keptIdentify = null;
     if (!_hello.allows(profilesPackage)) {
-      _keptIdentify = call;
+      _keep(call);
       return;
+    }
+    if (_keptIdentify != null) {
+      _keep(null);
     }
     await _sendIdentify(call);
   }
@@ -396,11 +463,16 @@ class PugClient with WidgetsBindingObserver {
     }
     // reset() during the await replaced the profile, and destroy() purged it;
     // writing the captured one back would resurrect the identity the caller
-    // just cleared, old anonymous id and all. The reset wins.
+    // just cleared, old anonymous id and all. The reset wins. A restored call
+    // made under an id the identity no longer has, as after destroy(), linked
+    // that history on the server and applies nothing here, with no reset to
+    // report.
     if (_identity.resolveProfile().anonymousId != call.profile.anonymousId) {
-      _options.logger.debug(
-        'Pug identify() completed after a reset; identity left cleared.',
-      );
+      if (!call.restored) {
+        _options.logger.debug(
+          'Pug identify() completed after a reset; identity left cleared.',
+        );
+      }
       return;
     }
     _identity.linkExternalId(call.profile, call.request.externalId);
@@ -435,7 +507,7 @@ class PugClient with WidgetsBindingObserver {
     } else {
       // The ask that settled the re-ask already ran the change listener, so
       // the call waits for the next one.
-      _keptIdentify = call;
+      _keep(call);
     }
     return true;
   }
@@ -448,8 +520,24 @@ class PugClient with WidgetsBindingObserver {
     if (kept == null || !_hello.allows(profilesPackage)) {
       return;
     }
-    _keptIdentify = null;
+    _keep(null);
     unawaited(_sendKeptIdentify(kept));
+  }
+
+  void _keep(_PendingIdentify? call) {
+    _keptIdentify = call;
+    _saveKept();
+  }
+
+  // Every write of the stored identify goes through here, and only while this
+  // client owns the namespace: before start(), and once a replacement owns it,
+  // the key isn't this client's to write.
+  void _saveKept() {
+    if (!_ownsStorage) {
+      return;
+    }
+    final kept = _keptIdentify;
+    _keptStore.save([if (kept != null) kept.stored]);
   }
 
   Future<void> _sendKeptIdentify(_PendingIdentify call) async {
@@ -462,11 +550,15 @@ class PugClient with WidgetsBindingObserver {
     }
   }
 
+  // Storage may hold a call memory doesn't, in a dryRun launch, so the stored
+  // copy goes either way.
   void _dropKeptIdentify(String reason) {
-    if (_keptIdentify == null) {
+    final held = _keptIdentify != null;
+    _keptIdentify = null;
+    _saveKept();
+    if (!held) {
       return;
     }
-    _keptIdentify = null;
     _options.logger.debug(
       'Pug identify() was dropped: $reason while it waited for the server.',
     );
@@ -618,6 +710,11 @@ class PugClient with WidgetsBindingObserver {
           } else {
             _storage.remove(_keys.queue);
           }
+          if (_keptIdentify != null) {
+            _options.logger.debug(
+              'Pug.destroy kept identify() for the next init().',
+            );
+          }
           _storage.remove(_keys.lastVersion);
         } else {
           _options.logger.debug(
@@ -633,7 +730,6 @@ class PugClient with WidgetsBindingObserver {
           stackTrace,
         );
       }
-      _dropKeptIdentify('destroy() ran');
       _hello.destroy();
       _disposed = true;
     }
@@ -675,18 +771,34 @@ class PugClient with WidgetsBindingObserver {
   }
 }
 
-/// One identify() call: what it sends, the profile it was made under, its
-/// place among the calls, and the opt-outs before it.
+/// One identify() call: what it sends, the profile and device id it was made
+/// under, its place among the calls, and the opt-outs before it.
 class _PendingIdentify {
   const _PendingIdentify({
     required this.request,
     required this.profile,
+    required this.deviceId,
     required this.number,
     required this.optOuts,
+    this.restored = false,
   });
 
   final IdentifyRequest request;
   final ProfileState profile;
+
+  /// Stored with the call: the request carries it only on a first identify.
+  final String deviceId;
   final int number;
   final int optOuts;
+
+  /// Kept by an earlier launch.
+  final bool restored;
+
+  /// The call as a later launch reads it back.
+  StoredIdentify get stored => StoredIdentify(
+    externalId: request.externalId,
+    traits: request.traits,
+    anonymousId: profile.anonymousId,
+    deviceId: deviceId,
+  );
 }

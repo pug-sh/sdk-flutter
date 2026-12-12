@@ -6,11 +6,22 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pug_flutter/pug_flutter.dart';
 import 'package:pug_flutter/src/connect_transport.dart';
+import 'package:pug_flutter/src/kept_identify_store.dart';
 
 import 'test_support.dart';
 
 const int hour = 3600000;
 const int holdRecheckMs = 300000;
+const String keptIdentifyKey = '__pug_project_kept_identify__';
+const String profileKey = '__pug_project_profile__';
+const String deviceIdKey = '__pug_project_device_id__';
+const String externalIdKey = '__pug_project_external_id__';
+const String keptForNextInit =
+    'Pug.destroy kept identify() for the next init().';
+const String restoredWaits =
+    'Pug identify() from an earlier launch waits for the server.';
+const String storedUnreadable =
+    'Pug stored identify() could not be read; it was dropped.';
 const String parked =
     'Pug batch send failed; it will be retried once CheckCompatibility is '
     'asked again.';
@@ -165,24 +176,255 @@ void main() {
     );
   });
 
-  clientTest('destroy drops a kept identify', (rig) {
+  clientTest('a kept identify survives destroy', (rig) {
     rig.answerNextHello(identifyHolds());
     final client = rig.client();
     unawaited(client.identify('user-1'));
     rig.runCurrent();
+    final anonymousId = readProfile(rig.storage)['anonymousId']! as String;
+    final deviceId = rig.storage.getString(deviceIdKey)!;
 
     final destroyed = track(client.destroy());
     rig.runCurrent();
 
     expect(destroyed.done, isTrue);
     expect(rig.transport.identifyAttempts, isEmpty);
+    expect(rig.keptCalls(), [
+      StoredIdentify(
+        externalId: 'user-1',
+        traits: const {},
+        anonymousId: anonymousId,
+        deviceId: deviceId,
+      ),
+    ]);
+    expect(rig.logger.debugs, contains(keptForNextInit));
+
+    // The next launch, whose Hello lets identify run.
+    rig.answerNextHello(servingAll());
+    rig.client();
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1']);
+    expect(rig.logger.debugs, contains(restoredWaits));
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a kept identify survives a killed process', (rig) {
+    rig.answerNextHello(identifyHolds());
+    fakeAsync((killed) {
+      final client = rig.client(clockOn: killed);
+      unawaited(client.identify('user-1'));
+      killed.flushMicrotasks();
+    });
+    // That client's zone never runs again, as a killed process doesn't.
+    expect(rig.keptCalls().map((call) => call.externalId), ['user-1']);
+
+    rig.answerNextHello(servingAll());
+    rig.client();
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1']);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('an unreadable stored identify is dropped', (rig) {
+    rig.storage.setString(keptIdentifyKey, 'not json');
+    rig.answerNextHello(servingAll());
+    rig.client();
+    rig.runCurrent();
+
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+    expect(rig.logger.debugs, contains(storedUnreadable));
+    expect(rig.transport.identifyAttempts, isEmpty);
+  });
+
+  clientTest('destroy keeps the stored identify', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+    final anonymousId = readProfile(rig.storage)['anonymousId']! as String;
+    final deviceId = rig.storage.getString(deviceIdKey)!;
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+
+    // On storage it owns, destroy clears the identity and keeps the call.
+    expect(destroyed.done, isTrue);
+    expect(rig.storage.getString(profileKey), isNull);
+    expect(rig.storage.getString(deviceIdKey), isNull);
+    expect(rig.storage.getString(externalIdKey), isNull);
+    expect(rig.keptCalls(), [
+      StoredIdentify(
+        externalId: 'user-1',
+        traits: const {},
+        anonymousId: anonymousId,
+        deviceId: deviceId,
+      ),
+    ]);
+
+    rig.answerNextHello(servingAll());
+    rig.client();
+    rig.runCurrent();
+
+    final launchId = readProfile(rig.storage)['anonymousId'];
+    expect(launchId, isNot(anonymousId));
+    expect(rig.storage.getString(deviceIdKey), isNot(deviceId));
+    // The call goes with the ids it was made under, and, landed under an id
+    // the identity no longer has, links nothing: the launch stays anonymous.
+    final sent = rig.transport.identifyAttempts.single;
+    expect(
+      [sent.externalId, sent.anonymousId, sent.deviceId],
+      ['user-1', anonymousId, deviceId],
+    );
+    expect(readProfile(rig.storage), {'anonymousId': launchId});
+    expect(rig.storage.getString(externalIdKey), isNull);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('dryRun leaves a stored identify alone', (rig) {
+    rig.storeKeptIdentify();
+    final stored = rig.storage.getString(keptIdentifyKey);
+    final client = rig.client(dryRun: true);
+    rig.runCurrent();
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+
+    expect(destroyed.done, isTrue);
+    expect(rig.storage.getString(keptIdentifyKey), stored);
+    expect(rig.logger.debugs, isNot(contains(restoredWaits)));
+  });
+
+  clientTest('reset() removes the stored identify', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+
+    client.reset();
+
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+    final destroyed = track(client.destroy());
+    rig
+      ..runCurrent()
+      ..answerNextHello(servingAll())
+      ..client()
+      ..runCurrent();
+    expect(destroyed.done, isTrue);
+    expect(rig.transport.identifyAttempts, isEmpty);
+  });
+
+  clientTest('reset() in a dryRun launch removes the stored identify', (rig) {
+    rig.storeKeptIdentify();
+    final client = rig.client(dryRun: true);
+    rig.runCurrent();
+
+    client.reset();
+
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('an opt-out removes the stored identify', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+    unawaited(client.identify('user-1'));
+    rig.runCurrent();
+
+    client.optOutTracking();
+
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a recorded denial at start drops the stored identify', (rig) {
+    rig
+      ..storeKeptIdentify()
+      ..storage.setString('__pug_project_consent__', 'denied');
+    final client = rig.client(persistConsent: true);
+    rig.runCurrent();
+
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+    client.optInTracking();
+    rig.runCurrent();
+    expect(rig.transport.identifyAttempts, isEmpty);
+  });
+
+  clientTest('a denial by default at start drops the stored identify', (rig) {
+    rig.storeKeptIdentify();
+    final client = rig.client(consent: TrackingConsent.denied);
+    rig.runCurrent();
+
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+    client.optInTracking();
+    rig.runCurrent();
+    expect(rig.transport.identifyAttempts, isEmpty);
+  });
+
+  clientTest('a newer identify replaces the stored one', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+    unawaited(client.identify('user-1'));
+    unawaited(client.identify('user-2'));
+    rig.runCurrent();
+    expect(rig.keptCalls().map((call) => call.externalId), ['user-2']);
+
+    // The hold's re-check lets identify run, and user-2 goes. Answered
+    // unimplemented, its re-ask fails, so it is kept and stored again.
+    rig
+      ..answerNextHello(servingAll())
+      ..failNextHello('unavailable');
+    rig.transport.failNextIdentify.add('unimplemented');
+    rig.advance(holdRecheckMs);
+    expect(rig.keptCalls().map((call) => call.externalId), ['user-2']);
+
+    // The last answer lets identify run, so a newer call goes at once.
+    unawaited(client.identify('user-3'));
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-2', 'user-3']);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a released client writes no stored identify', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final released = rig.client();
+    unawaited(released.identify('user-1'));
+    rig.runCurrent();
+
+    // A replacement on the same storage takes the namespace over.
+    rig
+      ..answerNextHello(identifyHolds())
+      ..client()
+      ..runCurrent();
+    unawaited(released.identify('user-2'));
+    rig.runCurrent();
+
+    expect(rig.keptCalls().map((call) => call.externalId), ['user-1']);
+  });
+
+  clientTest('a restored identify made under another anonymous id links '
+      'nothing', (rig) {
+    rig
+      ..storeKeptIdentify(anonymousId: 'anon-0')
+      ..answerNextHello(servingAll())
+      ..client()
+      ..runCurrent();
+
+    final sent = rig.transport.identifyAttempts.single;
+    expect(
+      [sent.externalId, sent.anonymousId, sent.deviceId],
+      ['user-1', 'anon-0', 'device-1'],
+    );
+    expect(rig.externalId(), isNull);
     expect(
       rig.logger.debugs,
-      contains(
-        'Pug identify() was dropped: destroy() ran while it waited for the '
-        'server.',
+      isNot(
+        contains(
+          'Pug identify() completed after a reset; identity left cleared.',
+        ),
       ),
     );
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
   });
 
   clientTest(
@@ -729,7 +971,14 @@ class ClientRig {
   final MemoryPugStorage storage = MemoryPugStorage();
   final CapturingLogger logger = CapturingLogger();
 
+  /// One id sequence for every client the rig builds, so two clients on one
+  /// storage never mint the same id, as two launches don't.
+  final SequenceIds ids = SequenceIds();
+
   /// A started client, its random fixed so Hello's delays have no jitter.
+  ///
+  /// With [clockOn], it runs on that clock: a test that then leaves that
+  /// fakeAsync zone never runs the client again, as a killed process.
   PugClient client({
     int maxSize = 10,
     bool dryRun = false,
@@ -737,6 +986,8 @@ class ClientRig {
     PugLogger? logger,
     MemoryPugStorage? storage,
     Random? random,
+    FakeAsync? clockOn,
+    bool persistConsent = false,
   }) {
     final client = PugClient(
       projectId: 'project',
@@ -750,16 +1001,47 @@ class ClientRig {
         autoPageViews: false,
         autoInstallEvents: false,
         dryRun: dryRun,
-        trackingConsent: TrackingConsentConfig(defaultConsent: consent),
+        trackingConsent: TrackingConsentConfig(
+          defaultConsent: consent,
+          persist: persistConsent,
+        ),
         batch: BatchConfig(maxSize: maxSize),
       ),
-      clock: AsyncClock(async, 1760000000000),
-      idGenerator: SequenceIds(),
+      clock: AsyncClock(clockOn ?? async, 1760000000000),
+      idGenerator: ids,
       random: random ?? FixedRandom(),
     );
     unawaited(client.start());
     return client;
   }
+
+  /// The identify() calls stored for a later launch.
+  List<StoredIdentify> keptCalls() => _keptStore.load();
+
+  /// Stores one call an earlier launch kept per id in [externalIds], each with
+  /// no traits, made under [anonymousId] with device id `device-1`, and puts
+  /// the profile on `anon-1`.
+  void storeKeptIdentify({
+    String anonymousId = 'anon-1',
+    List<String> externalIds = const ['user-1'],
+  }) {
+    storage.setString(profileKey, '{"anonymousId":"anon-1"}');
+    _keptStore.save([
+      for (final externalId in externalIds)
+        StoredIdentify(
+          externalId: externalId,
+          traits: const {},
+          anonymousId: anonymousId,
+          deviceId: 'device-1',
+        ),
+    ]);
+  }
+
+  KeptIdentifyStore get _keptStore => KeptIdentifyStore(
+    storage: storage,
+    key: keptIdentifyKey,
+    logger: const NoopPugLogger(),
+  );
 
   void answerNextHello(HelloResponse response) =>
       transport.helloAnswers.add(() => response);

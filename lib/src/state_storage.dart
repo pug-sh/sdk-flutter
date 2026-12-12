@@ -19,11 +19,13 @@ class PugStorageKeys {
   String get campaign => '__pug_${projectId}_campaign__';
   String get consent => '__pug_${projectId}_consent__';
   String get lastVersion => '__pug_${projectId}_last_version__';
+  String get keptIdentify => '__pug_${projectId}_kept_identify__';
 
   /// Every project-scoped key the SDK owns, in the order they are documented.
   ///
   /// A key added here but not to the purge in `PugClient.destroy()` (or the
-  /// other way round) changes install detection, via [priorActivity].
+  /// other way round) changes install detection, via [priorActivity], unless
+  /// it is subtracted below.
   List<String> get all => [
     session,
     profile,
@@ -33,21 +35,29 @@ class PugStorageKeys {
     campaign,
     consent,
     lastVersion,
+    keptIdentify,
   ];
 
   /// The keys whose presence proves the SDK has tracked on this device before.
   ///
   /// `InstallTracker` probes these to tell a fresh install from an app that
   /// already had Pug on it. Derived from [all] so a new key counts as evidence
-  /// by default, minus two that are not:
+  /// by default, minus three that are not:
   ///
-  /// - `consent` is a user preference, not tracking activity, and is the one
-  ///   key `destroy()` deliberately keeps. Counting it would suppress the
-  ///   `app_install` of an install whose consent was denied at first launch and
-  ///   granted later — exactly the case the deferral exists for.
+  /// - `consent` is a user preference, not tracking activity, and `destroy()`
+  ///   deliberately keeps it. Counting it would suppress the `app_install` of
+  ///   an install whose consent was denied at first launch and granted later,
+  ///   exactly the case the deferral exists for.
   /// - `lastVersion` is what the probe is deciding.
+  /// - `keptIdentify` holds identify() calls the server couldn't take yet, and
+  ///   `destroy()` keeps it for the next launch, so it is not activity.
   List<String> get priorActivity =>
-      all.where((key) => key != consent && key != lastVersion).toList();
+      all
+          .where(
+            (key) =>
+                key != consent && key != lastVersion && key != keptIdentify,
+          )
+          .toList();
 }
 
 Map<String, Object?>? decodeStoredJsonMap(String raw, PugLogger logger) {
