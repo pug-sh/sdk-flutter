@@ -48,7 +48,9 @@ dependencies:
 - `Pug.destroy()` keeps queued events on the device while the server can't take
   them yet, or before its first answer, and the next `Pug.init()` sends them,
   where it used to discard them. With events running, it discards what it
-  could not send, as before.
+  could not send, as before. It keeps an `identify` the server can't take yet
+  the same way, and the next `Pug.init()` sends it first; the identity is
+  still cleared.
 - In dry run, `Pug.identify()` is no longer sent, as nothing else is.
 
 ## Initialize
@@ -432,8 +434,16 @@ rather than send what the server would drop:
   that the oldest are dropped), and are sent once the server is upgraded. Like
   any undelivered event, they are kept on the device and survive restarts and
   `Pug.destroy()`, unless you pass `storage: MemoryPugStorage()`.
-- `Pug.identify()` keeps only the latest call, in memory, and sends it when the
-  hold ends; its future completes at once.
+- `Pug.identify()` keeps only the latest call, and sends it when the hold ends;
+  its future completes at once. Like an undelivered event, the call is kept on
+  the device and survives restarts and `Pug.destroy()`, unless you pass
+  `storage: MemoryPugStorage()`, and the next launch sends it before any newer
+  call. At most two calls are kept: the oldest one an earlier launch left
+  waiting, which goes first, and the newest, which any newer call replaces.
+  `Pug.destroy()` still clears the identity, so a call goes with the anonymous
+  ID it was made under, and the next launch stays anonymous. `Pug.reset()`
+  removes the calls, and so do opting out and tracking consent denied at
+  start.
 - An error in the log says why, once, with a link to what to do about it. The
   default logger prints nothing, so it also goes to `debugPrint`:
 

@@ -14,13 +14,19 @@
   new.
 * The SDK asks the server's `CheckCompatibility` after `start()`, without the
   API key, and sends events and `identify` only while the answer lets them
-  run. Against a server too old for this release it keeps them, events on the
-  device and the latest `identify` in memory, and logs why once, with
+  run. Against a server too old for this release it keeps them, events and
+  the latest `identify` on the device, and logs why once, with
   `https://compat.pugs.dev/#sdk-flutter`. With the default logger, that error
   also goes to `debugPrint`.
 * `Pug.destroy()` keeps queued events on the device while the server can't
   take them yet, or before its first answer, where it used to discard them;
   the next `Pug.init()` sends them.
+* An `identify` the server can't take yet is kept on the device, as
+  undelivered events are: it survives `Pug.destroy()`, which still clears the
+  identity, and restarts, and the next launch sends it before any newer call.
+  At most two calls are kept: the oldest one an earlier launch left waiting,
+  which goes first, and the newest, which any newer call replaces.
+  `Pug.reset()`, opting out and tracking consent denied at start remove them.
 * In dry run, `Pug.identify()` is no longer sent, as nothing else is.
 * 28 well-known events gain optional properties, such as `planName`,
   `productName`, `messageType` and `method`, from `buf.build/pugsh/pug` at
