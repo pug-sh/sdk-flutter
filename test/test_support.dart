@@ -3,10 +3,13 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:pug_flutter/pug_flutter.dart';
 // Campaign, push, and device registration are built but not on the public
 // surface: the backend does not accept them yet. Reach them through src/.
 import 'package:pug_flutter/src/campaign.dart';
+import 'package:pug_flutter/src/gen/public/protocol/v1/protocol.pb.dart'
+    as protocolpb;
 import 'package:pug_flutter/src/push_models.dart';
 
 import 'test_doubles.dart';
@@ -50,6 +53,31 @@ PugClient testClient({
   unawaited(client.start());
   addTearDown(client.destroy);
   return client;
+}
+
+/// A served answer to Hello, for a MockClient server to give before anything
+/// else, or null when [request] is not CheckCompatibility.
+http.Response? answerHello(http.BaseRequest request) {
+  if (!request.url.path.endsWith(
+    '/public.protocol.v1.ProtocolService/CheckCompatibility',
+  )) {
+    return null;
+  }
+  final answer = protocolpb.CheckCompatibilityResponse(
+    packages: [
+      for (final name in ['sdk.events.v1', 'sdk.profiles.v1'])
+        protocolpb.Package(
+          name: name,
+          minor: 1,
+          status: protocolpb.PackageStatus.PACKAGE_STATUS_SERVED,
+        ),
+    ],
+  );
+  return http.Response.bytes(
+    answer.writeToBuffer(),
+    200,
+    headers: const {'content-type': 'application/proto'},
+  );
 }
 
 Map<String, Object?> readSession(MemoryPugStorage storage) =>

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'events.dart';
+import 'hello_models.dart';
 
 abstract interface class PugLogger {
   void debug(String message);
@@ -145,4 +146,11 @@ abstract interface class PugTransport {
   Future<void> send(Event event);
   Future<void> sendBatch(List<Event> events);
   Future<void> identify(IdentifyRequest request);
+
+  /// Asks the server's Hello which packages it serves, and at which minor,
+  /// without the API key. Throw a [PugTransportException] with code
+  /// `unimplemented` when the server doesn't know Hello (HTTP 404); any other
+  /// failure is retried. Until an answer lets them run, events and identify
+  /// are kept.
+  Future<HelloResponse> hello(HelloRequest request);
 }

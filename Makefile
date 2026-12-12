@@ -8,9 +8,9 @@ WELL_KNOWN_PROTO_FILES := google/protobuf/descriptor.proto
 # touch BSR (proto/ + lib/src/gen are committed). To bump: `make proto-latest` for the newest
 # commit, set PROTO_COMMIT below, then `make sync-protos && make protos` and review the diff.
 PROTO_MODULE := buf.build/pugsh/pug
-PROTO_COMMIT := 4b577f9e36044955bed2bb8cf15ec0c3
+PROTO_COMMIT := 469145e8b75c4c4eab9c3632a609848c
 
-.PHONY: protos sync-protos typed-track check-codegen verify-version format analyze test check ci proto-latest
+.PHONY: protos sync-protos typed-track protocol check-codegen verify-version format analyze test check ci proto-latest
 
 sync-protos:
 	@command -v buf >/dev/null || (echo "buf CLI is required; install: brew install bufbuild/buf/buf" && exit 1)
@@ -18,13 +18,14 @@ sync-protos:
 	# export` is a read-only download (BSR -> proto/), never a push. `--path` is
 	# an allowlist and buf adds the transitive imports (buf/validate, google
 	# well-known types) automatically, so backend-only packages (shared/**,
-	# dashboard/**, public/**, workers/**) and the unused common/v1 filter/time
-	# protos are never re-synced. Add a `--path` here when the SDK starts using a
-	# new package.
+	# dashboard/**, public/** but public/protocol/v1, workers/**) and the
+	# unused common/v1 filter/time protos are never re-synced. Add a `--path`
+	# here when the SDK starts using a new package.
 	buf export $(PROTO_MODULE):$(PROTO_COMMIT) --output proto/ \
 		--path sdk \
 		--path common/events/v1 \
-		--path common/v1/property_value.proto
+		--path common/v1/property_value.proto \
+		--path public/protocol/v1
 	@echo "Synced SDK protos into proto/ at $(PROTO_COMMIT). Run 'make protos' to regenerate Dart code."
 
 # Print the newest commit on the module's main branch, to update PROTO_COMMIT above.
@@ -39,20 +40,31 @@ protos:
 	find $(PROTO_OUT) \( -name '*.pbjson.dart' -o -name '*.pbserver.dart' \) -delete
 # Prune stray per-message pbenum files, but keep the ones a committed .pb.dart
 # still imports. Dropping common/events/v1/options.pbenum.dart (the Platform
-# enum, imported by options.pb.dart) leaves a dangling import that fails analysis.
-	find $(PROTO_OUT) -name '*.pbenum.dart' ! -path '$(PROTO_OUT)/buf/validate/validate.pbenum.dart' ! -path '$(PROTO_OUT)/google/protobuf/descriptor.pbenum.dart' ! -path '$(PROTO_OUT)/common/events/v1/options.pbenum.dart' -delete
+# enum, imported by options.pb.dart) or public/protocol/v1/protocol.pbenum.dart
+# (the Status enum, imported by protocol.pb.dart) leaves a dangling import that
+# fails analysis.
+	find $(PROTO_OUT) -name '*.pbenum.dart' ! -path '$(PROTO_OUT)/buf/validate/validate.pbenum.dart' ! -path '$(PROTO_OUT)/google/protobuf/descriptor.pbenum.dart' ! -path '$(PROTO_OUT)/common/events/v1/options.pbenum.dart' ! -path '$(PROTO_OUT)/public/protocol/v1/protocol.pbenum.dart' -delete
 	rm -f $(PROTO_OUT)/google/protobuf/descriptor.pb.dart
 	$(MAKE) typed-track
+	$(MAKE) protocol
 
 typed-track:
 	dart run tool/generate_track_namespace.dart
 	dart format lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart
 
+# protocol.json names the packages the SDK calls. This copies each one's minor
+# from the vendored table.proto into protocol.json and
+# lib/src/protocol_versions.dart (tool/protocol_table.dart says how).
+protocol:
+	dart run tool/generate_protocol.dart
+	dart format lib/src/protocol_versions.dart
+
 check-codegen:
 	$(MAKE) typed-track
-	@if ! git diff --exit-code -- lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart > /dev/null; then \
-		echo "Codegen drift detected. Run 'make typed-track' and commit the result."; \
-		git diff -- lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart; \
+	$(MAKE) protocol
+	@if ! git diff --exit-code -- lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart protocol.json lib/src/protocol_versions.dart > /dev/null; then \
+		echo "Codegen drift detected. Run 'make typed-track protocol' and commit the result."; \
+		git diff -- lib/src/track_namespace.dart lib/src/well_known_events.dart lib/src/well_known_event_schemas.dart protocol.json lib/src/protocol_versions.dart; \
 		exit 1; \
 	fi
 
@@ -78,10 +90,11 @@ test:
 	flutter test
 
 # `check` is the routine local-dev target. It does NOT regenerate protobufs
-# or codegen — instead, `check-codegen` re-runs the typed-track generator and
-# diffs against the committed files, so it catches the case where the proto
-# sources were updated but `make typed-track` was not re-run. Run `make
-# protos` manually before commit when proto sources change.
+# or codegen; instead, `check-codegen` re-runs the typed-track and protocol
+# generators and diffs against the committed files, so it catches the case
+# where the proto sources or protocol.json were updated but the generators
+# were not re-run. Run `make protos` manually before commit when proto
+# sources change.
 check: verify-version check-codegen format analyze test
 
 # `ci` is the strict CI target: regenerates protobufs from scratch and then

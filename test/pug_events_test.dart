@@ -125,6 +125,7 @@ void main() {
     final logger = CapturingLogger();
     final transport = FakeTransport();
     final client = testClient(transport: transport, logger: logger);
+    await helloAnswered();
 
     client.track('signup');
     client.track('Order Completed');

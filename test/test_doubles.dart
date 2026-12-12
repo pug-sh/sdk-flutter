@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pug_flutter/pug_flutter.dart';
 // Campaign, push, and device registration are built but not on the public
 // surface: the backend does not accept them yet. Reach them through src/.
 import 'package:pug_flutter/src/campaign.dart';
+import 'package:pug_flutter/src/hello.dart';
 import 'package:pug_flutter/src/push_models.dart';
 
 class CapturingLogger implements PugLogger {
@@ -40,6 +43,15 @@ class FakeTransport implements PugTransport, PugDeviceTransport {
   PugTransportException? batchError;
   PugTransportException? identifyError;
 
+  /// The requests [hello] received, in order.
+  final List<HelloRequest> hellos = <HelloRequest>[];
+
+  /// How the next calls to [hello] answer, first in first out: each returns
+  /// the server's answer or throws. With none left, [hello] serves every
+  /// package the request names at its minor.
+  final List<FutureOr<HelloResponse> Function()> helloAnswers =
+      <FutureOr<HelloResponse> Function()>[];
+
   @override
   Future<void> send(Event event) async {
     if (sendFailure != null) {
@@ -68,6 +80,21 @@ class FakeTransport implements PugTransport, PugDeviceTransport {
   }
 
   @override
+  Future<HelloResponse> hello(HelloRequest request) async {
+    hellos.add(request);
+    if (helloAnswers.isNotEmpty) {
+      return helloAnswers.removeAt(0)();
+    }
+    return HelloResponse(
+      packages: [
+        for (final MapEntry(key: name, value: minor)
+            in request.requires.entries)
+          HelloPackage(name: name, minor: minor, status: HelloStatus.served),
+      ],
+    );
+  }
+
+  @override
   Future<void> subscribeDevice(PushSubscription subscription) async {
     subscriptions.add(subscription);
   }
@@ -75,6 +102,7 @@ class FakeTransport implements PugTransport, PugDeviceTransport {
 
 /// A [FakeTransport] whose sends hang until [gate] completes, so a test can
 /// hold a flush or an identify in flight across a `reset()` or `destroy()`.
+/// Hello is not gated.
 class GatedTransport extends FakeTransport {
   final Completer<void> gate = Completer<void>();
 
@@ -89,6 +117,118 @@ class GatedTransport extends FakeTransport {
     await gate.future;
     return super.identify(request);
   }
+}
+
+/// A [Gate] a test opens and closes by hand.
+class FakeGate implements Gate {
+  FakeGate({this.open = true});
+
+  bool open;
+
+  /// The package of every allows() call, in order.
+  final List<String> asked = <String>[];
+
+  int rechecks = 0;
+
+  /// When set, every recheck that brings a fresh answer sets [open] to it.
+  bool? openAfterRecheck;
+
+  /// While set, a recheck brings no fresh answer, as when the re-ask fails,
+  /// and leaves [open] as it is.
+  bool recheckFails = false;
+
+  Completer<void>? _held;
+  bool _destroyed = false;
+
+  @override
+  bool allows(String package) {
+    asked.add(package);
+    return open;
+  }
+
+  @override
+  Future<bool> recheck() async {
+    rechecks += 1;
+    final held = _held;
+    if (held != null) {
+      await held.future;
+    }
+    if (_destroyed || recheckFails) {
+      return false;
+    }
+    final after = openAfterRecheck;
+    if (after != null) {
+      open = after;
+    }
+    return true;
+  }
+
+  void holdRechecks() {
+    _held = Completer<void>();
+  }
+
+  void releaseRechecks() {
+    _held?.complete();
+    _held = null;
+  }
+
+  /// As Hello.destroy(): a recheck waiting returns with no fresh answer, and
+  /// from here on nothing runs.
+  void destroy() {
+    _destroyed = true;
+    open = false;
+    releaseRechecks();
+  }
+}
+
+/// fakeAsync's elapsed time, after [start], so a timer that fires mid-elapse
+/// reads its own time.
+class AsyncClock implements PugClock {
+  AsyncClock(this._async, [this._start = 0]);
+
+  final FakeAsync _async;
+  final int _start;
+
+  @override
+  int nowMillis() => _start + _async.elapsed.inMilliseconds;
+}
+
+class FixedRandom implements Random {
+  FixedRandom([this.value = 0.5]);
+
+  final double value;
+
+  @override
+  double nextDouble() => value;
+
+  @override
+  int nextInt(int max) => 0;
+
+  @override
+  bool nextBool() => false;
+}
+
+/// Lets a client's first Hello answer land before the test acts: until it
+/// does, events hold and an identify is kept. [FakeTransport] answers at once,
+/// so one turn of the event loop is enough.
+Future<void> helloAnswered() => Future<void>.delayed(Duration.zero);
+
+/// What a future completed with, once it has.
+class Tracked<T> {
+  T? value;
+  bool done = false;
+}
+
+Tracked<T> track<T>(Future<T> future) {
+  final tracked = Tracked<T>();
+  unawaited(
+    future.then((value) {
+      tracked
+        ..value = value
+        ..done = true;
+    }),
+  );
+  return tracked;
 }
 
 class FakePushProvider implements PushProvider {

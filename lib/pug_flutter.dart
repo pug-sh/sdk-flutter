@@ -6,6 +6,7 @@ export 'src/configuration.dart';
 export 'src/contracts.dart';
 export 'src/errors.dart';
 export 'src/events.dart';
+export 'src/hello_models.dart';
 export 'src/pug.dart';
 export 'src/route_observer.dart';
 export 'src/runtime.dart';

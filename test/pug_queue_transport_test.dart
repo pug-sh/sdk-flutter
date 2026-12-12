@@ -1,19 +1,23 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter_test/flutter_test.dart';
+import 'package:fake_async/fake_async.dart';
+// flutter_test's EventDispatcher dispatches pointer events.
+import 'package:flutter_test/flutter_test.dart' hide EventDispatcher;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart'
     as structpb;
 import 'package:pug_flutter/pug_flutter.dart';
 import 'package:pug_flutter/src/connect_transport.dart';
+import 'package:pug_flutter/src/dispatcher.dart';
 import 'package:pug_flutter/src/event_queue_storage.dart';
 import 'package:pug_flutter/src/gen/common/v1/property_value.pb.dart'
     as commonpb;
 import 'package:pug_flutter/src/gen/sdk/events/v1/events.pb.dart' as eventspb;
 import 'package:pug_flutter/src/gen/sdk/profiles/v1/profiles.pb.dart'
     as profilespb;
+import 'package:pug_flutter/src/packages.dart';
 import 'package:pug_flutter/src/push_models.dart';
 
 import 'test_support.dart';
@@ -59,6 +63,7 @@ void main() {
       final ids = SequenceIds();
       final storage = MemoryPugStorage();
       final client = testClient(ids: ids, storage: storage);
+      await helloAnswered();
 
       client.track('before');
       final anonBefore = client.queue.peekUnlocked().last.distinctId;
@@ -93,6 +98,7 @@ void main() {
     () async {
       final transport = FakeTransport();
       final client = testClient(transport: transport);
+      await helloAnswered();
 
       await client.identify('user-1', traits: {'plan': 'pro'});
       await client.identify('user-2');
@@ -268,6 +274,7 @@ void main() {
     test('identify accepts $id, which has no reserved prefix', () async {
       final transport = FakeTransport();
       final client = testClient(transport: transport);
+      await helloAnswered();
 
       await client.identify(id);
       client.track('identified');
@@ -352,6 +359,7 @@ void main() {
               permanent: false,
             );
       final transientClient = testClient(transport: transient);
+      await helloAnswered();
       transientClient.track('one');
       await transientClient.flush();
       expect(transientClient.queue.peekUnlocked().single.kind, 'one');
@@ -360,6 +368,7 @@ void main() {
           FakeTransport()
             ..batchError = const PugTransportException('drop', permanent: true);
       final permanentClient = testClient(transport: permanent);
+      await helloAnswered();
       permanentClient.track('one');
       await permanentClient.flush();
       expect(permanentClient.queue.peekUnlocked(), isEmpty);
@@ -372,6 +381,7 @@ void main() {
       final queuedTransport =
           FakeTransport()..batchFailure = StateError('poison batch');
       final queuedClient = testClient(transport: queuedTransport);
+      await helloAnswered();
       queuedClient.track('one');
       await queuedClient.flush();
       expect(queuedClient.queue.peekUnlocked(), isEmpty);
@@ -379,6 +389,7 @@ void main() {
       final immediateTransport =
           FakeTransport()..sendFailure = StateError('poison immediate');
       final immediateClient = testClient(transport: immediateTransport);
+      await helloAnswered();
       immediateClient.track(
         'one',
         options: const TrackOptions(immediate: true),
@@ -654,7 +665,11 @@ void main() {
           projectId: 'project',
           options: PugOptions(
             apiKey: 'key',
-            httpClient: MockClient((_) async {
+            httpClient: MockClient((request) async {
+              final hello = answerHello(request);
+              if (hello != null) {
+                return hello;
+              }
               requests += 1;
               return report(
                 eventspb.BatchCreateResponse(
@@ -673,6 +688,7 @@ void main() {
         );
         await client.start();
         addTearDown(client.destroy);
+        await helloAnswered();
 
         client.track('signup');
         await client.flush();
@@ -995,4 +1011,489 @@ void main() {
     );
     gate.complete(http.Response('', 200));
   });
+
+  group('the dispatcher consults the gate', () {
+    const parked =
+        'Pug batch send failed; it will be retried once CheckCompatibility is '
+        'asked again.';
+    const parkedEvent =
+        'Pug event send failed; it will be retried once CheckCompatibility is '
+        'asked again.';
+
+    dispatcherTest('held events are kept and nothing is sent', (rig) {
+      final dispatcher = rig.dispatcher(gate: FakeGate(open: false));
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.advance(hour);
+
+      expect(rig.transport.calls, isEmpty);
+      expect(rig.stored(), kinds(0, 3));
+    });
+
+    dispatcherTest('a held immediate event joins the queue', (rig) {
+      final dispatcher = rig.dispatcher(gate: FakeGate(open: false));
+
+      dispatcher.dispatch(fakeEvent('event_0'), immediate: true);
+      rig.advance(hour);
+
+      expect(rig.transport.calls, isEmpty);
+      expect(rig.stored(), kinds(0, 1));
+    });
+
+    dispatcherTest(
+      'flush and drain while held send nothing and keep the queue',
+      (rig) {
+        final dispatcher = rig.dispatcher(gate: FakeGate(open: false));
+
+        rig.enqueue(dispatcher, 0, 2);
+        unawaited(dispatcher.flush());
+        final drain = track(dispatcher.flushAll());
+        rig.runCurrent();
+
+        expect(drain.done, isTrue);
+        expect(rig.transport.calls, isEmpty);
+        expect(rig.stored(), kinds(0, 2));
+      },
+    );
+
+    dispatcherTest('once the gate lets events run, flush sends the queue', (
+      rig,
+    ) {
+      final gate = FakeGate(open: false);
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 2);
+      gate.open = true;
+      // No timer started while events held: the flush that follows the gate's
+      // change sends them.
+      rig.advance(hour);
+      expect(rig.transport.calls, isEmpty);
+      unawaited(dispatcher.flush());
+      rig.runCurrent();
+
+      expect(rig.transport.calls, [kinds(0, 2)]);
+      expect(rig.stored(), isEmpty);
+    });
+
+    dispatcherTest('restored events start no timer while held', (rig) {
+      rig.queue().push(fakeEvent('event_0'));
+      final gate = FakeGate(open: false);
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      // What PugClient.start() does with the events it restored.
+      dispatcher.scheduleFlush();
+      gate.open = true;
+      rig.advance(hour);
+
+      expect(rig.transport.calls, isEmpty);
+      expect(rig.stored(), kinds(0, 1));
+    });
+
+    dispatcherTest(
+      'the batch timer finds events held and starts no timer of its own',
+      (rig) {
+        final gate = FakeGate();
+        final dispatcher = rig.dispatcher(gate: gate);
+
+        dispatcher.dispatch(fakeEvent('event_0'), immediate: false);
+        gate.open = false;
+        rig.advance(5000);
+        final consulted = gate.asked.length;
+        rig.advance(hour);
+
+        expect(rig.transport.calls, isEmpty);
+        expect(gate.asked, hasLength(consulted));
+        expect(rig.stored(), kinds(0, 1));
+      },
+    );
+
+    dispatcherTest('the gate is not consulted while the queue is empty', (rig) {
+      final gate = FakeGate();
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      dispatcher.scheduleFlush();
+      unawaited(dispatcher.flush());
+      unawaited(dispatcher.flushAll());
+      rig.advance(hour);
+      expect(gate.asked, isEmpty);
+
+      // The first two events start the batch timer, the third fills the batch
+      // and its send checks; the empty queue after it asks nothing.
+      rig
+        ..enqueue(dispatcher, 0, 3)
+        ..advance(hour);
+      expect(gate.asked, [eventsPackage, eventsPackage, eventsPackage]);
+    });
+
+    dispatcherTest(
+      'a batch answered unimplemented is kept when the re-ask holds events',
+      (rig) {
+        final gate = FakeGate()..openAfterRecheck = false;
+        rig.transport.failNext.add('unimplemented');
+        final dispatcher = rig.dispatcher(gate: gate);
+
+        rig.enqueue(dispatcher, 0, 3);
+        rig.advance(hour);
+
+        expect(rig.transport.calls, hasLength(1));
+        expect(gate.rechecks, 1);
+        expect(rig.stored(), kinds(0, 3));
+        expect(dispatcher.pending, 3);
+        // The gate logs the hold; the dispatcher adds nothing.
+        expect([...rig.logger.errors, ...rig.logger.warnings], isEmpty);
+      },
+    );
+
+    dispatcherTest('a batch answered unimplemented while events still run is '
+        'dropped, as before', (rig) {
+      final gate = FakeGate();
+      rig.transport.failNext.add('unimplemented');
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.advance(hour);
+
+      expect(rig.transport.calls, hasLength(1));
+      expect(gate.rechecks, 1);
+      expect(rig.stored(), isEmpty);
+      expect(rig.logger.errors, ['Pug dropped a permanently rejected batch.']);
+    });
+
+    dispatcherTest('a batch held after a failed send goes out at the next '
+        'flush once events run', (rig) {
+      final gate = FakeGate()..openAfterRecheck = false;
+      rig.transport.failNext.addAll(['unavailable', 'unimplemented']);
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 3);
+      // The retry, 10 s on, is answered unimplemented, and the re-ask holds
+      // events.
+      rig.advance(10000);
+      expect(rig.transport.calls, hasLength(2));
+      gate.open = true;
+      unawaited(dispatcher.flush());
+      rig.runCurrent();
+
+      expect(rig.transport.calls, hasLength(3));
+      expect(rig.stored(), isEmpty);
+    });
+
+    dispatcherTest('a batch whose re-ask brings no fresh answer waits for the '
+        'gate to settle', (rig) {
+      final gate = FakeGate()..recheckFails = true;
+      rig.transport.failAll = 'unimplemented';
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.runCurrent();
+      // No fresh answer: the last one is what the unimplemented contradicted,
+      // so it drops nothing. The batch starts no timer, and neither newer
+      // events, their size nor a flush wakes it.
+      rig.enqueue(dispatcher, 3, 6);
+      unawaited(dispatcher.flush());
+      rig.advance(hour);
+      expect(rig.transport.callTimes, [0]);
+      dispatcher.gateChanged();
+      rig.runCurrent();
+
+      // Only the gate wakes it, and it goes first, ahead of the newer events.
+      expect(rig.transport.callTimes, [0, hour]);
+      expect(rig.transport.calls[1], kinds(0, 3));
+      expect(gate.rechecks, 2);
+      expect(rig.stored(), kinds(0, 6));
+      expect(rig.logger.errors, isEmpty);
+      expect(rig.logger.warnings, [parked, parked]);
+    });
+
+    dispatcherTest('a batch its re-ask parks starts no timer, and newer events '
+        'only join the queue', (rig) {
+      final gate = FakeGate()..recheckFails = true;
+      rig.transport.failNext.add('unimplemented');
+      final dispatcher = rig.dispatcher(gate: gate, maxSize: 10);
+
+      // The events start the batch timer, and a flush sends them before it
+      // fires: the send is answered unimplemented and parks.
+      rig.enqueue(dispatcher, 0, 3);
+      unawaited(dispatcher.flush());
+      rig.runCurrent();
+      expect(rig.transport.calls, [kinds(0, 3)]);
+      expect(rig.async.nonPeriodicTimerCount, 0);
+      dispatcher.dispatch(fakeEvent('event_3'), immediate: false);
+
+      expect(rig.async.nonPeriodicTimerCount, 0);
+      expect(rig.stored(), kinds(0, 4));
+    });
+
+    dispatcherTest("a dispose during a batch's re-ask leaves the stored queue "
+        'as destroy left it', (rig) {
+      final gate = FakeGate()..holdRechecks();
+      rig.transport.failNext.add('unimplemented');
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.runCurrent();
+      // What destroy does once events may run: dispose, then purge the key.
+      dispatcher.dispose();
+      rig.storage.remove(DispatcherRig.key);
+      gate.releaseRechecks();
+      rig.advance(hour);
+
+      expect(rig.storage.getString(DispatcherRig.key), isNull);
+      expect([...rig.logger.errors, ...rig.logger.warnings], isEmpty);
+    });
+
+    dispatcherTest("a dispose during an immediate event's re-ask leaves the "
+        'stored queue as destroy left it', (rig) {
+      final gate =
+          FakeGate()
+            ..holdRechecks()
+            ..recheckFails = true;
+      rig.transport.failNext.add('unimplemented');
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      dispatcher.dispatch(fakeEvent('event_0'), immediate: true);
+      rig.runCurrent();
+      dispatcher.dispose();
+      rig.storage.remove(DispatcherRig.key);
+      gate.releaseRechecks();
+      rig.advance(hour);
+
+      expect(rig.storage.getString(DispatcherRig.key), isNull);
+      expect([...rig.logger.errors, ...rig.logger.warnings], isEmpty);
+    });
+
+    dispatcherTest('a drain sends a parked batch', (rig) {
+      final gate = FakeGate()..recheckFails = true;
+      rig.transport.failNext.add('unimplemented');
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.runCurrent();
+      // What destroy's final flush does.
+      unawaited(dispatcher.flushAll(unpark: true));
+      rig.runCurrent();
+
+      expect(rig.transport.calls, [kinds(0, 3), kinds(0, 3)]);
+      expect(dispatcher.pending, 0);
+    });
+
+    dispatcherTest('going to the background sends a parked batch', (rig) {
+      final gate = FakeGate()..recheckFails = true;
+      rig.transport.failNext.add('unimplemented');
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.runCurrent();
+      // What PugClient does when the app goes to the background.
+      unawaited(dispatcher.flush(unpark: true));
+      rig.runCurrent();
+
+      expect(rig.transport.calls, [kinds(0, 3), kinds(0, 3)]);
+      expect(dispatcher.pending, 0);
+    });
+
+    dispatcherTest("a parked batch goes at the gate's next settle even after a "
+        'failed send', (rig) {
+      final gate = FakeGate()..recheckFails = true;
+      rig.transport.failNext.addAll(['unavailable', 'unimplemented']);
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.advance(10000);
+      // The retry at 10 s was answered unimplemented, and its re-ask brought
+      // nothing, so it parked.
+      dispatcher.gateChanged();
+      rig.runCurrent();
+
+      expect(rig.transport.callTimes, [0, 10000, 10000]);
+      expect(dispatcher.pending, 0);
+    });
+
+    dispatcherTest('an immediate event answered unimplemented joins the queue '
+        'when the re-ask holds events', (rig) {
+      final gate = FakeGate()..openAfterRecheck = false;
+      rig.transport.failNext.add('unimplemented');
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      dispatcher.dispatch(fakeEvent('event_0'), immediate: true);
+      rig.advance(hour);
+
+      expect(rig.transport.calls, hasLength(1));
+      expect(rig.stored(), kinds(0, 1));
+      expect([...rig.logger.errors, ...rig.logger.warnings], isEmpty);
+    });
+
+    dispatcherTest('an immediate event whose re-ask brings no fresh answer '
+        'waits with the queue', (rig) {
+      final gate = FakeGate()..recheckFails = true;
+      rig.transport.failNext.add('unimplemented');
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      dispatcher.dispatch(fakeEvent('event_0'), immediate: true);
+      rig.runCurrent();
+      dispatcher.dispatch(fakeEvent('event_1'), immediate: true);
+      rig.advance(hour);
+      expect(rig.transport.calls, [kinds(0, 1)]);
+      dispatcher.gateChanged();
+      rig.runCurrent();
+
+      expect(rig.transport.calls, [kinds(0, 1), kinds(0, 2)]);
+      expect(rig.logger.warnings, [parkedEvent]);
+    });
+
+    dispatcherTest('destroy during the re-ask of a batch answered '
+        'unimplemented keeps the batch', (rig) {
+      final gate = FakeGate()..holdRechecks();
+      rig.transport.failNext.add('unimplemented');
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.runCurrent();
+      expect(gate.rechecks, 1);
+      // Destroyed, the re-ask brings no fresh answer: the batch is kept, never
+      // dropped, and the destroyed gate holds its retry.
+      gate.destroy();
+      rig.advance(hour);
+
+      expect(rig.transport.calls, hasLength(1));
+      expect(rig.stored(), kinds(0, 3));
+      expect(dispatcher.pending, 3);
+      expect(rig.logger.errors, isEmpty);
+    });
+
+    dispatcherTest('events whose retry came due while they held go when the '
+        'gate settles open', (rig) {
+      final gate = FakeGate();
+      rig.transport.failNext.add('unavailable');
+      final dispatcher = rig.dispatcher(gate: gate);
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.runCurrent();
+      expect(rig.transport.calls, hasLength(1));
+      // Hello holds events before the retry comes due, so the retry sends
+      // nothing and starts no timer.
+      gate.open = false;
+      rig.advance(hour);
+      expect(rig.transport.calls, hasLength(1));
+      gate.open = true;
+      dispatcher.gateChanged();
+      rig.runCurrent();
+
+      expect(rig.transport.calls, hasLength(2));
+      expect(rig.stored(), isEmpty);
+    });
+
+    dispatcherTest('the gate settling while a retry is waited out leaves the '
+        'send to the retry', (rig) {
+      rig.transport.failNext.add('unavailable');
+      final dispatcher = rig.dispatcher();
+
+      rig.enqueue(dispatcher, 0, 3);
+      rig.runCurrent();
+      dispatcher.gateChanged();
+      rig.runCurrent();
+      expect(rig.transport.calls, hasLength(1));
+      rig.advance(10000);
+
+      expect(rig.transport.calls, hasLength(2));
+    });
+  });
+}
+
+const int hour = 3600000;
+
+/// A dispatcher test, run under fakeAsync on a [DispatcherRig] of its own.
+void dispatcherTest(String name, void Function(DispatcherRig rig) body) {
+  test(name, () => fakeAsync((async) => body(DispatcherRig(async))));
+}
+
+/// One dispatcher test's queue, storage and transport, on fakeAsync's clock.
+class DispatcherRig {
+  DispatcherRig(FakeAsync async) : this._(async, AsyncClock(async));
+
+  DispatcherRig._(this.async, this.clock)
+    : transport = ScriptedTransport(clock);
+
+  static const String key = '__pug_project_queue__';
+
+  final FakeAsync async;
+  final PugClock clock;
+  final ScriptedTransport transport;
+  final MemoryPugStorage storage = MemoryPugStorage();
+  final CapturingLogger logger = CapturingLogger();
+
+  /// Batches of three by default, as Android's tests send them.
+  EventDispatcher dispatcher({FakeGate? gate, int maxSize = 3}) =>
+      EventDispatcher(
+        queue: queue(),
+        transport: transport,
+        logger: logger,
+        batch: BatchConfig(maxSize: maxSize),
+        dryRun: false,
+        ownsTransport: false,
+        gate: gate ?? FakeGate(),
+      );
+
+  PugEventQueue queue() => PugEventQueue(
+    key: key,
+    storage: storage,
+    logger: logger,
+    maxQueueSize: 100,
+  );
+
+  /// The kinds stored under the queue's key, a locked batch included.
+  List<String> stored() => [
+    for (final event in queue().peekUnlocked()) event.kind,
+  ];
+
+  void enqueue(EventDispatcher dispatcher, int from, int to) {
+    for (var n = from; n < to; n += 1) {
+      dispatcher.dispatch(fakeEvent('event_$n'), immediate: false);
+    }
+  }
+
+  void runCurrent() => async.flushMicrotasks();
+
+  void advance(int ms) => async.elapse(Duration(milliseconds: ms));
+}
+
+List<String> kinds(int from, int to) => [
+  for (var n = from; n < to; n += 1) 'event_$n',
+];
+
+/// Records every send, a batch or an immediate event, with its time, and fails
+/// the ones a test scripts.
+class ScriptedTransport extends FakeTransport {
+  ScriptedTransport(this._clock);
+
+  final PugClock _clock;
+
+  /// The kinds each send carried.
+  final List<List<String>> calls = <List<String>>[];
+  final List<int> callTimes = <int>[];
+
+  /// Connect codes the next sends fail with, first in first out.
+  final List<String> failNext = <String>[];
+
+  /// Once [failNext] is spent, every send fails with this, when set.
+  String? failAll;
+
+  @override
+  Future<void> sendBatch(List<Event> events) async => _call(events);
+
+  @override
+  Future<void> send(Event event) async => _call([event]);
+
+  void _call(List<Event> events) {
+    calls.add([for (final event in events) event.kind]);
+    callTimes.add(_clock.nowMillis());
+    final code = failNext.isNotEmpty ? failNext.removeAt(0) : failAll;
+    if (code != null) {
+      throw PugTransportException(
+        'scripted',
+        code: code,
+        permanent: isPermanentConnectCode(code),
+      );
+    }
+  }
 }

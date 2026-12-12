@@ -168,6 +168,7 @@ void main() {
   test('destroy starts a best-effort final flush', () async {
     final transport = FakeTransport();
     final client = testClient(transport: transport);
+    await helloAnswered();
 
     client.track('one');
     await client.destroy();
@@ -329,46 +330,47 @@ void main() {
     expect(transport.closed, isFalse);
   });
 
-  test(
-    'Pug.init sends events and identify through the host httpClient',
-    () async {
-      final requests = <http.Request>[];
-      final httpClient = MockClient((request) async {
-        requests.add(request);
-        return http.Response('', 200);
-      });
+  test('Pug.init sends events and identify through the host httpClient', () async {
+    final requests = <http.Request>[];
+    final httpClient = MockClient((request) async {
+      requests.add(request);
+      return answerHello(request) ?? http.Response('', 200);
+    });
 
-      await Pug.init(
-        'project',
-        PugOptions(
-          apiKey: 'key',
-          httpClient: httpClient,
-          storage: MemoryPugStorage(),
-          autoPropertyProvider: const PugStaticAutoPropertyProvider({}),
-          autoTrack: false,
-        ),
-      );
-      Pug.track('one');
-      await Pug.flush();
-      await Pug.identify('user-1');
-      await Pug.destroy();
+    await Pug.init(
+      'project',
+      PugOptions(
+        apiKey: 'key',
+        httpClient: httpClient,
+        storage: MemoryPugStorage(),
+        autoPropertyProvider: const PugStaticAutoPropertyProvider({}),
+        autoTrack: false,
+      ),
+    );
+    await helloAnswered();
+    Pug.track('one');
+    await Pug.flush();
+    await Pug.identify('user-1');
+    await Pug.destroy();
 
-      expect(requests.map((request) => request.url.toString()), [
-        'https://api.pugs.dev/sdk.events.v1.EventsService/BatchCreate',
-        'https://api.pugs.dev/sdk.profiles.v1.ProfilesSDKService/Identify',
-      ]);
-      expect(
-        requests.map((request) => request.headers['x-api-key']),
-        everyElement('key'),
-      );
-    },
-  );
+    expect(requests.map((request) => request.url.toString()), [
+      'https://api.pugs.dev/public.protocol.v1.ProtocolService/CheckCompatibility',
+      'https://api.pugs.dev/sdk.events.v1.EventsService/BatchCreate',
+      'https://api.pugs.dev/sdk.profiles.v1.ProfilesSDKService/Identify',
+    ]);
+    // CheckCompatibility answers every caller alike, so it goes without the key.
+    expect(requests.first.headers.containsKey('x-api-key'), isFalse);
+    expect(
+      requests.skip(1).map((request) => request.headers['x-api-key']),
+      everyElement('key'),
+    );
+  });
 
   test('destroy leaves the host httpClient open for the next init', () async {
     final paths = <String>[];
     final httpClient = ClosableMockClient((request) async {
       paths.add(request.url.path);
-      return http.Response('', 200);
+      return answerHello(request) ?? http.Response('', 200);
     });
     PugOptions options() => PugOptions(
       apiKey: 'key',
@@ -379,10 +381,12 @@ void main() {
     );
 
     await Pug.init('project', options());
+    await helloAnswered();
     Pug.track('before');
     await Pug.flush();
     await Pug.destroy();
     await Pug.init('project', options());
+    await helloAnswered();
     Pug.track('after');
     await Pug.flush();
     await Pug.destroy();
@@ -391,7 +395,9 @@ void main() {
     // is already closed", which the retry policy treats as transient, so it
     // would never arrive.
     expect(paths, [
+      '/public.protocol.v1.ProtocolService/CheckCompatibility',
       '/sdk.events.v1.EventsService/BatchCreate',
+      '/public.protocol.v1.ProtocolService/CheckCompatibility',
       '/sdk.events.v1.EventsService/BatchCreate',
     ]);
   });
@@ -444,6 +450,7 @@ void main() {
         storage: storage,
         logger: logger,
       );
+      await helloAnswered();
       client.track('one');
 
       final flushing = client.flush();
@@ -473,7 +480,7 @@ void main() {
         ),
       );
 
-      // Intentionally not awaited — the singleton must detach synchronously so a
+      // Intentionally not awaited: the singleton must detach synchronously so a
       // follow-up init() is not rejected as "already initialized".
       final pendingDestroy = Pug.destroy();
 
