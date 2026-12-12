@@ -427,6 +427,503 @@ void main() {
     expect(rig.storage.getString(keptIdentifyKey), isNull);
   });
 
+  clientTest('a restored identify goes before a newer one', (rig) {
+    rig
+      ..storeKeptIdentify()
+      ..answerNextHello(servingAll());
+    final held = rig.transport.holdNextIdentify = Completer<void>();
+    final client = rig.client();
+    // Made before Hello answers, so it waits behind the restored call.
+    unawaited(client.identify('user-2'));
+    rig.runCurrent();
+
+    final restored = rig.transport.identifyAttempts.single;
+    expect(
+      [restored.externalId, restored.anonymousId, restored.deviceId],
+      ['user-1', 'anon-1', 'device-1'],
+    );
+    held.complete();
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    final latest = rig.transport.identifyAttempts.last;
+    expect([latest.anonymousId, latest.deviceId], [null, null]);
+    expect(rig.externalId(), 'user-2');
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a restored identify answered unimplemented stays first', (rig) {
+    rig
+      ..storeKeptIdentify()
+      ..answerNextHello(servingAll())
+      ..failNextHello('unavailable');
+    rig.transport.failNextIdentify.add('unimplemented');
+    final client = rig.client();
+    unawaited(client.identify('user-2'));
+    rig.runCurrent();
+
+    // Its re-ask failed, so it is kept, still first, with user-2 behind it.
+    expect(rig.keptCalls().map((call) => call.externalId), [
+      'user-1',
+      'user-2',
+    ]);
+    expect(rig.logger.errors, isEmpty);
+
+    // Hello settles next on its failure backoff.
+    rig.advance(5000);
+
+    expect(rig.identifiedIds(), ['user-1', 'user-1', 'user-2']);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a restored identify cut off by destroy goes again next '
+      'launch', (rig) {
+    rig
+      ..storeKeptIdentify()
+      ..answerNextHello(servingAll());
+    final held = rig.transport.holdNextIdentify = Completer<void>();
+    final client = rig.client();
+    rig.runCurrent();
+    expect(rig.identifiedIds(), ['user-1']);
+
+    // destroy waits for no identify call.
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+    expect(destroyed.done, isTrue);
+    expect(rig.keptCalls().map((call) => call.externalId), ['user-1']);
+
+    // Its late success changes nothing.
+    held.complete();
+    rig.runCurrent();
+    expect(rig.keptCalls().map((call) => call.externalId), ['user-1']);
+    expect(rig.storage.getString(externalIdKey), isNull);
+
+    rig
+      ..answerNextHello(servingAll())
+      ..client()
+      ..runCurrent();
+    expect(rig.identifiedIds(), ['user-1', 'user-1']);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a restored identify that fails after destroy stays stored', (
+    rig,
+  ) {
+    rig
+      ..storeKeptIdentify()
+      ..answerNextHello(servingAll());
+    final held = rig.transport.holdNextIdentify = Completer<void>();
+    final client = rig.client();
+    rig.runCurrent();
+    unawaited(client.identify('user-2'));
+    rig.runCurrent();
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+    expect(destroyed.done, isTrue);
+    held.completeError(
+      const PugTransportException('scripted', code: 'unavailable'),
+    );
+    rig.runCurrent();
+
+    expect(rig.identifyFailures(), isEmpty);
+    expect(rig.keptCalls().map((call) => call.externalId), [
+      'user-1',
+      'user-2',
+    ]);
+  });
+
+  clientTest('destroy while the restored identify is in flight sends nothing '
+      'more', (rig) {
+    rig
+      ..storeKeptIdentify()
+      ..answerNextHello(servingAll());
+    final heldIdentify = rig.transport.holdNextIdentify = Completer<void>();
+    final client = rig.client();
+    rig.runCurrent();
+    unawaited(client.identify('user-2'));
+    // A batch held in flight keeps destroy's final flush waiting.
+    final heldBatch = rig.transport.holdNextBatch = Completer<void>();
+    client.track('a');
+    rig.runCurrent();
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+    expect(destroyed.done, isFalse);
+    // user-1 lands while the flush waits.
+    heldIdentify.complete();
+    rig.runCurrent();
+    heldBatch.complete();
+    rig.runCurrent();
+
+    expect(destroyed.done, isTrue);
+    expect(rig.identifiedIds(), ['user-1']);
+    expect(rig.keptCalls().map((call) => call.externalId), [
+      'user-1',
+      'user-2',
+    ]);
+    expect(rig.logger.debugs, contains(keptForNextInit));
+
+    rig
+      ..answerNextHello(servingAll())
+      ..client()
+      ..runCurrent();
+    expect(rig.identifiedIds(), ['user-1', 'user-1', 'user-2']);
+    final latest = rig.transport.identifyAttempts.last;
+    expect([latest.anonymousId, latest.deviceId], [null, null]);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('opting in during destroy sends no identify', (rig) {
+    rig.answerNextHello(identifyHolds());
+    final client = rig.client();
+    unawaited(client.identify('user-1'));
+    final heldBatch = rig.transport.holdNextBatch = Completer<void>();
+    client.track('a');
+    rig.runCurrent();
+
+    final destroyed = track(client.destroy());
+    rig.runCurrent();
+    // Opting in asks Hello again, and its answer lets identify run.
+    rig.answerNextHello(servingAll());
+    client.optInTracking();
+    rig.runCurrent();
+    heldBatch.complete();
+    rig.runCurrent();
+
+    expect(destroyed.done, isTrue);
+    expect(rig.transport.identifyAttempts, isEmpty);
+    expect(rig.keptCalls().map((call) => call.externalId), ['user-1']);
+    expect(rig.logger.debugs, contains(keptForNextInit));
+  });
+
+  test(
+    'a latest identify answered after destroy writes no stored identify',
+    () {
+      for (final failure in <String?>[null, 'unimplemented']) {
+        final answer = failure ?? 'success';
+        fakeAsync((async) {
+          final rig = ClientRig(async)..answerNextHello(servingAll());
+          final destroyed = rig.client();
+          rig.runCurrent();
+          final inFlight = rig.transport.holdNextIdentify = Completer<void>();
+          unawaited(destroyed.identify('user-1'));
+          rig.runCurrent();
+          // An hour on, the next event refreshes the answer, which now holds
+          // identify, so the next call is kept behind the one in flight.
+          rig
+            ..advance(hour)
+            ..answerNextHello(identifyHolds());
+          destroyed.track('a');
+          rig.runCurrent();
+          unawaited(destroyed.identify('user-2'));
+          rig.runCurrent();
+          expect(rig.keptCalls().map((call) => call.externalId), [
+            'user-2',
+          ], reason: answer);
+          final teardown = track(destroyed.destroy());
+          rig.runCurrent();
+          expect(teardown.done, isTrue, reason: answer);
+
+          // A newer client on the same storage keeps a call of its own.
+          rig.answerNextHello(identifyHolds());
+          final next = rig.client();
+          unawaited(next.identify('user-3'));
+          rig.runCurrent();
+          final written = rig.storage.getString(keptIdentifyKey);
+          expect(written, isNotNull, reason: answer);
+
+          if (failure == null) {
+            inFlight.complete();
+          } else {
+            inFlight.completeError(
+              PugTransportException('scripted', code: failure),
+            );
+          }
+          rig.runCurrent();
+
+          expect(
+            rig.storage.getString(keptIdentifyKey),
+            written,
+            reason: answer,
+          );
+          expect(rig.identifyFailures(), isEmpty, reason: answer);
+        });
+      }
+    },
+  );
+
+  clientTest('the call behind a restored identify goes without the anonymous '
+      'id it landed with', (rig) {
+    // Both were made under anon-1, which destroy() then cleared.
+    rig
+      ..storeKeptIdentify(externalIds: ['user-1', 'user-2'])
+      ..storage.remove(profileKey)
+      ..answerNextHello(servingAll())
+      ..client()
+      ..runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    final restored = rig.transport.identifyAttempts.first;
+    expect([restored.anonymousId, restored.deviceId], ['anon-1', 'device-1']);
+    final latest = rig.transport.identifyAttempts.last;
+    expect([latest.anonymousId, latest.deviceId], [null, null]);
+    // Neither links, and no reset ran.
+    expect(rig.externalId(), isNull);
+    expect(
+      rig.logger.debugs,
+      isNot(
+        contains(
+          'Pug identify() completed after a reset; identity left cleared.',
+        ),
+      ),
+    );
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a second stored identify answered unimplemented after destroy '
+      'is kept', (rig) {
+    // Both were made under anon-1, which destroy() then cleared.
+    rig
+      ..storeKeptIdentify(externalIds: ['user-1', 'user-2'])
+      ..storage.remove(profileKey)
+      ..answerNextHello(servingAll());
+    final held = rig.transport.holdNextIdentify = Completer<void>();
+    rig
+      ..client()
+      ..runCurrent();
+    // user-1 lands; user-2 is then answered unimplemented, and its re-ask
+    // fails.
+    rig.transport.failNextIdentify.add('unimplemented');
+    rig.failNextHello('unavailable');
+    held.complete();
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    expect(rig.keptCalls().map((call) => call.externalId), ['user-2']);
+    expect(
+      rig.logger.debugs,
+      isNot(
+        contains(
+          'Pug identify() finished after the identity was reset; it was not '
+          'applied.',
+        ),
+      ),
+    );
+
+    // Hello settles next on its failure backoff, and user-2 goes again.
+    rig.advance(5000);
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2', 'user-2']);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a restored identify in flight during reset() is not applied', (
+    rig,
+  ) {
+    rig
+      ..storeKeptIdentify()
+      ..answerNextHello(servingAll());
+    final held = rig.transport.holdNextIdentify = Completer<void>();
+    final client = rig.client();
+    rig.runCurrent();
+
+    client.reset();
+    held.complete();
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1']);
+    expect(rig.storage.getString(externalIdKey), isNull);
+    expect(
+      rig.logger.debugs,
+      containsAll([
+        'Pug identify() was dropped: reset() ran while it waited for the '
+            'server.',
+        'Pug identify() completed after a reset; identity left cleared.',
+      ]),
+    );
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('stored identifies link after a killed process', (rig) {
+    // Both were made under anon-1, which the identity still has.
+    rig
+      ..storeKeptIdentify(externalIds: ['user-1', 'user-2'])
+      ..answerNextHello(servingAll());
+    final first = rig.transport.holdNextIdentify = Completer<void>();
+    rig
+      ..client()
+      ..runCurrent();
+    final second = rig.transport.holdNextIdentify = Completer<void>();
+    first.complete();
+    rig.runCurrent();
+
+    // The restored call linked, so the next goes without the anonymous id.
+    expect(rig.externalId(), 'user-1');
+    expect(rig.transport.identifyAttempts.last.anonymousId, isNull);
+    second.complete();
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    expect(rig.externalId(), 'user-2');
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a second stored identify in flight during reset() is not '
+      'applied', (rig) {
+    rig
+      ..storeKeptIdentify(externalIds: ['user-1', 'user-2'])
+      ..answerNextHello(servingAll());
+    final first = rig.transport.holdNextIdentify = Completer<void>();
+    final client = rig.client();
+    rig.runCurrent();
+    final second = rig.transport.holdNextIdentify = Completer<void>();
+    first.complete();
+    rig.runCurrent();
+
+    client.reset();
+    second.complete();
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    expect(rig.storage.getString(externalIdKey), isNull);
+    expect(
+      rig.logger.debugs,
+      contains(
+        'Pug identify() completed after a reset; identity left cleared.',
+      ),
+    );
+  });
+
+  clientTest('an identify made before start() waits behind a restored one', (
+    rig,
+  ) {
+    rig
+      ..storeKeptIdentify(externalIds: ['user-1', 'user-k'])
+      ..answerNextHello(servingAll());
+    final client = rig.client(start: false);
+    unawaited(client.identify('user-2'));
+    rig.runCurrent();
+    expect(rig.keptCalls().map((call) => call.externalId), [
+      'user-1',
+      'user-k',
+    ]);
+
+    unawaited(client.start());
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('reset() drops a restored identify', (rig) {
+    rig
+      ..storeKeptIdentify()
+      ..answerNextHello(identifyHolds());
+    final client = rig.client();
+    rig.runCurrent();
+
+    client.reset();
+    rig.advance(holdRecheckMs);
+
+    expect(rig.transport.identifyAttempts, isEmpty);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+    expect(
+      rig.logger.debugs,
+      contains(
+        'Pug identify() was dropped: reset() ran while it waited for the '
+        'server.',
+      ),
+    );
+  });
+
+  clientTest('an opt-out drops a restored identify', (rig) {
+    rig
+      ..storeKeptIdentify()
+      ..answerNextHello(identifyHolds());
+    final client = rig.client();
+    rig.runCurrent();
+
+    // Opting back in asks Hello again, on a server that now takes identify.
+    client
+      ..optOutTracking()
+      ..optInTracking();
+    rig.advance(holdRecheckMs);
+
+    expect(rig.transport.identifyAttempts, isEmpty);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+    expect(
+      rig.logger.debugs,
+      contains(
+        'Pug identify() was dropped: tracking consent was denied while it '
+        'waited for the server.',
+      ),
+    );
+  });
+
+  clientTest('a restored identify whose send fails is dropped, and the newer '
+      'call goes', (rig) {
+    rig.storeKeptIdentify();
+    final hello = rig.holdNextHello();
+    final client = rig.client();
+    unawaited(client.identify('user-2'));
+    rig.runCurrent();
+    rig.transport.failNextIdentify.add('unavailable');
+
+    // Hello lets identify run: user-1 goes and fails, which settles it.
+    hello.complete(servingAll());
+    rig.runCurrent();
+
+    expect(rig.identifyFailures(), hasLength(1));
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    // Nothing linked anon-1, so user-2 carries it.
+    expect(rig.transport.identifyAttempts.last.anonymousId, 'anon-1');
+    expect(rig.externalId(), 'user-2');
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a restored identify answered unimplemented whose re-ask lets it '
+      'run is dropped, and the newer call goes', (rig) {
+    rig.storeKeptIdentify();
+    final hello = rig.holdNextHello();
+    final client = rig.client();
+    unawaited(client.identify('user-2'));
+    rig.runCurrent();
+    rig.transport.failNextIdentify.add('unimplemented');
+
+    // Hello lets identify run: user-1 goes, is answered unimplemented, and the
+    // re-ask's fresh answer still lets identify run.
+    hello.complete(servingAll());
+    rig.runCurrent();
+
+    expect(rig.transport.hellos, hasLength(2));
+    expect(rig.identifyFailures(), hasLength(1));
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    expect(rig.externalId(), 'user-2');
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
+  clientTest('a newer identify replaces the second call an earlier launch '
+      'kept', (rig) {
+    rig.storeKeptIdentify(externalIds: ['user-1', 'user-k']);
+    final hello = rig.holdNextHello();
+    final client = rig.client();
+    unawaited(client.identify('user-2'));
+    rig.runCurrent();
+    // The newest call takes the second place; the first stays first.
+    expect(rig.keptCalls().map((call) => call.externalId), [
+      'user-1',
+      'user-2',
+    ]);
+
+    hello.complete(servingAll());
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    expect(rig.externalId(), 'user-2');
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
   clientTest(
     'an identify answered unimplemented is kept when the re-ask holds',
     (rig) {
@@ -975,7 +1472,8 @@ class ClientRig {
   /// storage never mint the same id, as two launches don't.
   final SequenceIds ids = SequenceIds();
 
-  /// A started client, its random fixed so Hello's delays have no jitter.
+  /// A client, started unless [start] is false, its random fixed so Hello's
+  /// delays have no jitter.
   ///
   /// With [clockOn], it runs on that clock: a test that then leaves that
   /// fakeAsync zone never runs the client again, as a killed process.
@@ -988,6 +1486,7 @@ class ClientRig {
     Random? random,
     FakeAsync? clockOn,
     bool persistConsent = false,
+    bool start = true,
   }) {
     final client = PugClient(
       projectId: 'project',
@@ -1011,7 +1510,9 @@ class ClientRig {
       idGenerator: ids,
       random: random ?? FixedRandom(),
     );
-    unawaited(client.start());
+    if (start) {
+      unawaited(client.start());
+    }
     return client;
   }
 
@@ -1098,6 +1599,10 @@ class ClientTransport extends FakeTransport {
 
   final List<String> failNextIdentify = <String>[];
 
+  /// Holds the next identify until the test completes it. A held call fails
+  /// as [failNextIdentify] scripted when it was sent.
+  Completer<void>? holdNextIdentify;
+
   /// Holds the next batch until the test completes it.
   Completer<void>? holdNextBatch;
 
@@ -1119,7 +1624,14 @@ class ClientTransport extends FakeTransport {
   @override
   Future<void> identify(IdentifyRequest request) async {
     identifyAttempts.add(request);
-    _fail(failNextIdentify.isNotEmpty ? failNextIdentify.removeAt(0) : null);
+    final failure =
+        failNextIdentify.isNotEmpty ? failNextIdentify.removeAt(0) : null;
+    final hold = holdNextIdentify;
+    if (hold != null) {
+      holdNextIdentify = null;
+      await hold.future;
+    }
+    _fail(failure);
     await super.identify(request);
   }
 
