@@ -12,7 +12,7 @@ import 'events.dart';
 /// for what a failed send means.
 ///
 /// Permanent transport failures drop the batch or event; transient ones roll
-/// back and retry with backoff. See `## Design Invariants` in CLAUDE.md — the
+/// back and retry with backoff. See `## Design Invariants` in CLAUDE.md: the
 /// queue's lock/commit/rollback protocol is what keeps in-flight events from
 /// being dropped, so it is interpreted here and nowhere else.
 class EventDispatcher {

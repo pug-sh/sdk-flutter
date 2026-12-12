@@ -108,9 +108,7 @@ void main() {
         );
         addTearDown(client.destroy);
 
-        await client.identify(
-          'user-1',
-        ); // dropped — must not persist externalId
+        await client.identify('user-1'); // dropped: must not persist externalId
         client.optInTracking();
         await client.identify('user-2');
 
@@ -664,7 +662,7 @@ void main() {
       client.trackNotificationOpened({'campaignId': 'c1'});
       await Future<void>.delayed(Duration.zero);
 
-      // notification_clicked is immediate, so it bypasses the queue — asserting
+      // notification_clicked is immediate, so it bypasses the queue: asserting
       // only queue.size would pass even if the event reached transport.
       expect(client.queue.size, 0);
       expect(transport.sent, isEmpty);
@@ -686,7 +684,7 @@ void main() {
       addTearDown(client.destroy);
 
       // resumed sets _isForeground and emits app_open (queued); paused emits
-      // app_close (immediate) and flushes — all dropped while denied.
+      // app_close (immediate) and flushes, all dropped while denied.
       client.didChangeAppLifecycleState(AppLifecycleState.resumed);
       client.didChangeAppLifecycleState(AppLifecycleState.paused);
       await Future<void>.delayed(Duration.zero);
@@ -715,8 +713,8 @@ void main() {
         addTearDown(client.destroy);
 
         // The app_open is dropped, so the tracker must not record a foreground
-        // transition it never emitted — else this background emits a close with
-        // no matching open.
+        // transition it never emitted, or this background emits a close with no
+        // matching open.
         client.didChangeAppLifecycleState(AppLifecycleState.resumed);
         client.optInTracking();
         client.didChangeAppLifecycleState(AppLifecycleState.paused);
