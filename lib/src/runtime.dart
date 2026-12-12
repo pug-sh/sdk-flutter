@@ -265,6 +265,7 @@ class PugClient with WidgetsBindingObserver {
       }
       _storageOwners[key] = this;
       _ownsStorage = true;
+      final restarted = _started;
       _started = true;
       // Campaign capture is built but not started: the backend does not accept
       // campaign data yet, so the tracker only purges stale state on destroy.
@@ -275,8 +276,12 @@ class PugClient with WidgetsBindingObserver {
       // the install branch's prior-state probe would otherwise see this
       // launch's own state and read a fresh install as an upgrade-in-place.
       _install.check();
-      // After the install probe, which must not see the profile this resolves.
-      _restoreKeptIdentify();
+      // After the install probe, which must not see the profile this resolves,
+      // and once per client: a second start() must not bring back calls this
+      // client already holds or has sent.
+      if (!restarted) {
+        _restoreKeptIdentify();
+      }
       _lifecycle.syncInitialState(_lifecycleBinding?.lifecycleState);
       _dispatcher.scheduleFlush();
       // Asked once state is restored, in the background: no call waits for the

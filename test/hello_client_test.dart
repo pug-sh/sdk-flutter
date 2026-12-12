@@ -816,6 +816,27 @@ void main() {
     expect(rig.storage.getString(keptIdentifyKey), isNull);
   });
 
+  clientTest('a second start() leaves a restored identify in flight alone', (
+    rig,
+  ) {
+    rig
+      ..storeKeptIdentify()
+      ..answerNextHello(servingAll());
+    final held = rig.transport.holdNextIdentify = Completer<void>();
+    final client = rig.client();
+    rig.runCurrent();
+    unawaited(client.identify('user-2'));
+    rig.runCurrent();
+
+    unawaited(client.start());
+    rig.runCurrent();
+    held.complete();
+    rig.runCurrent();
+
+    expect(rig.identifiedIds(), ['user-1', 'user-2']);
+    expect(rig.storage.getString(keptIdentifyKey), isNull);
+  });
+
   clientTest('reset() drops a restored identify', (rig) {
     rig
       ..storeKeptIdentify()
