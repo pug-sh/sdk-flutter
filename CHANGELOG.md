@@ -10,6 +10,10 @@
 * Every event carries a `$lib` auto-property, `sdk-flutter`, naming the SDK
   that sent it as `$sdkVersion` names its release. A custom
   `PugAutoPropertyProvider` can no longer replace or remove either one.
+* The typed `Pug.track.*` methods take the optional properties the event
+  schemas gained, such as `method` on `signup`, `signin` and `share`, plan
+  names on the subscription events, `productName` on `addToCart` and
+  `purchase`, and `messageType` on every chat message event.
 
 ## 0.2.0
 
