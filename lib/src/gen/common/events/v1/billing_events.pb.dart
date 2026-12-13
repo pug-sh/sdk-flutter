@@ -22,12 +22,14 @@ class SubscriptionStartedProperties extends $pb.GeneratedMessage {
     $core.String? planId,
     $core.double? amount,
     $core.String? currency,
+    $core.String? planName,
   }) {
     final result = create();
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (planId != null) result.planId = planId;
     if (amount != null) result.amount = amount;
     if (currency != null) result.currency = currency;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -49,6 +51,7 @@ class SubscriptionStartedProperties extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'planId')
     ..aD(3, _omitFieldNames ? '' : 'amount')
     ..aOS(4, _omitFieldNames ? '' : 'currency')
+    ..aOS(5, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -108,6 +111,15 @@ class SubscriptionStartedProperties extends $pb.GeneratedMessage {
   $core.bool hasCurrency() => $_has(3);
   @$pb.TagNumber(4)
   void clearCurrency() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get planName => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set planName($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPlanName() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPlanName() => $_clearField(5);
 }
 
 class SubscriptionChangedProperties extends $pb.GeneratedMessage {
@@ -115,11 +127,15 @@ class SubscriptionChangedProperties extends $pb.GeneratedMessage {
     $core.String? subscriptionId,
     $core.String? previousPlanId,
     $core.String? newPlanId,
+    $core.String? previousPlanName,
+    $core.String? newPlanName,
   }) {
     final result = create();
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (previousPlanId != null) result.previousPlanId = previousPlanId;
     if (newPlanId != null) result.newPlanId = newPlanId;
+    if (previousPlanName != null) result.previousPlanName = previousPlanName;
+    if (newPlanName != null) result.newPlanName = newPlanName;
     return result;
   }
 
@@ -140,6 +156,8 @@ class SubscriptionChangedProperties extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'subscriptionId')
     ..aOS(2, _omitFieldNames ? '' : 'previousPlanId')
     ..aOS(3, _omitFieldNames ? '' : 'newPlanId')
+    ..aOS(4, _omitFieldNames ? '' : 'previousPlanName')
+    ..aOS(5, _omitFieldNames ? '' : 'newPlanName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -190,6 +208,24 @@ class SubscriptionChangedProperties extends $pb.GeneratedMessage {
   $core.bool hasNewPlanId() => $_has(2);
   @$pb.TagNumber(3)
   void clearNewPlanId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get previousPlanName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set previousPlanName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPreviousPlanName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPreviousPlanName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get newPlanName => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set newPlanName($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasNewPlanName() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearNewPlanName() => $_clearField(5);
 }
 
 class SubscriptionCanceledProperties extends $pb.GeneratedMessage {
@@ -197,11 +233,13 @@ class SubscriptionCanceledProperties extends $pb.GeneratedMessage {
     $core.String? subscriptionId,
     $core.String? planId,
     $core.String? reason,
+    $core.String? planName,
   }) {
     final result = create();
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (planId != null) result.planId = planId;
     if (reason != null) result.reason = reason;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -222,6 +260,7 @@ class SubscriptionCanceledProperties extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'subscriptionId')
     ..aOS(2, _omitFieldNames ? '' : 'planId')
     ..aOS(3, _omitFieldNames ? '' : 'reason')
+    ..aOS(4, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -272,6 +311,15 @@ class SubscriptionCanceledProperties extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(2);
   @$pb.TagNumber(3)
   void clearReason() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get planName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set planName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPlanName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPlanName() => $_clearField(4);
 }
 
 class SubscriptionRenewedProperties extends $pb.GeneratedMessage {
@@ -280,12 +328,14 @@ class SubscriptionRenewedProperties extends $pb.GeneratedMessage {
     $core.String? planId,
     $core.double? amount,
     $core.String? currency,
+    $core.String? planName,
   }) {
     final result = create();
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (planId != null) result.planId = planId;
     if (amount != null) result.amount = amount;
     if (currency != null) result.currency = currency;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -307,6 +357,7 @@ class SubscriptionRenewedProperties extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'planId')
     ..aD(3, _omitFieldNames ? '' : 'amount')
     ..aOS(4, _omitFieldNames ? '' : 'currency')
+    ..aOS(5, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -366,6 +417,15 @@ class SubscriptionRenewedProperties extends $pb.GeneratedMessage {
   $core.bool hasCurrency() => $_has(3);
   @$pb.TagNumber(4)
   void clearCurrency() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get planName => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set planName($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPlanName() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPlanName() => $_clearField(5);
 }
 
 class SubscriptionPausedProperties extends $pb.GeneratedMessage {
@@ -373,11 +433,13 @@ class SubscriptionPausedProperties extends $pb.GeneratedMessage {
     $core.String? subscriptionId,
     $core.String? planId,
     $core.String? reason,
+    $core.String? planName,
   }) {
     final result = create();
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (planId != null) result.planId = planId;
     if (reason != null) result.reason = reason;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -398,6 +460,7 @@ class SubscriptionPausedProperties extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'subscriptionId')
     ..aOS(2, _omitFieldNames ? '' : 'planId')
     ..aOS(3, _omitFieldNames ? '' : 'reason')
+    ..aOS(4, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -448,6 +511,15 @@ class SubscriptionPausedProperties extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(2);
   @$pb.TagNumber(3)
   void clearReason() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get planName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set planName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPlanName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPlanName() => $_clearField(4);
 }
 
 class SubscriptionResumedProperties extends $pb.GeneratedMessage {
@@ -455,11 +527,13 @@ class SubscriptionResumedProperties extends $pb.GeneratedMessage {
     $core.String? subscriptionId,
     $core.String? planId,
     $core.String? reason,
+    $core.String? planName,
   }) {
     final result = create();
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (planId != null) result.planId = planId;
     if (reason != null) result.reason = reason;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -480,6 +554,7 @@ class SubscriptionResumedProperties extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'subscriptionId')
     ..aOS(2, _omitFieldNames ? '' : 'planId')
     ..aOS(3, _omitFieldNames ? '' : 'reason')
+    ..aOS(4, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -530,6 +605,15 @@ class SubscriptionResumedProperties extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(2);
   @$pb.TagNumber(3)
   void clearReason() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get planName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set planName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPlanName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPlanName() => $_clearField(4);
 }
 
 /// Fired in advance of a trial converting (e.g. 3 days before). Useful for
@@ -539,11 +623,13 @@ class SubscriptionTrialWillEndProperties extends $pb.GeneratedMessage {
     $core.String? subscriptionId,
     $core.String? planId,
     $core.String? trialId,
+    $core.String? planName,
   }) {
     final result = create();
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (planId != null) result.planId = planId;
     if (trialId != null) result.trialId = trialId;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -565,6 +651,7 @@ class SubscriptionTrialWillEndProperties extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'subscriptionId')
     ..aOS(2, _omitFieldNames ? '' : 'planId')
     ..aOS(3, _omitFieldNames ? '' : 'trialId')
+    ..aOS(4, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -616,6 +703,15 @@ class SubscriptionTrialWillEndProperties extends $pb.GeneratedMessage {
   $core.bool hasTrialId() => $_has(2);
   @$pb.TagNumber(3)
   void clearTrialId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get planName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set planName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPlanName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPlanName() => $_clearField(4);
 }
 
 class InvoicePaidProperties extends $pb.GeneratedMessage {
@@ -624,12 +720,16 @@ class InvoicePaidProperties extends $pb.GeneratedMessage {
     $core.String? subscriptionId,
     $core.double? amount,
     $core.String? currency,
+    $core.String? planId,
+    $core.String? planName,
   }) {
     final result = create();
     if (invoiceId != null) result.invoiceId = invoiceId;
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (amount != null) result.amount = amount;
     if (currency != null) result.currency = currency;
+    if (planId != null) result.planId = planId;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -651,6 +751,8 @@ class InvoicePaidProperties extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'subscriptionId')
     ..aD(3, _omitFieldNames ? '' : 'amount')
     ..aOS(4, _omitFieldNames ? '' : 'currency')
+    ..aOS(5, _omitFieldNames ? '' : 'planId')
+    ..aOS(6, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -708,6 +810,24 @@ class InvoicePaidProperties extends $pb.GeneratedMessage {
   $core.bool hasCurrency() => $_has(3);
   @$pb.TagNumber(4)
   void clearCurrency() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get planId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set planId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPlanId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPlanId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get planName => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set planName($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPlanName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPlanName() => $_clearField(6);
 }
 
 class InvoiceFailedProperties extends $pb.GeneratedMessage {
@@ -717,6 +837,8 @@ class InvoiceFailedProperties extends $pb.GeneratedMessage {
     $core.double? amount,
     $core.String? currency,
     $core.String? reason,
+    $core.String? planId,
+    $core.String? planName,
   }) {
     final result = create();
     if (invoiceId != null) result.invoiceId = invoiceId;
@@ -724,6 +846,8 @@ class InvoiceFailedProperties extends $pb.GeneratedMessage {
     if (amount != null) result.amount = amount;
     if (currency != null) result.currency = currency;
     if (reason != null) result.reason = reason;
+    if (planId != null) result.planId = planId;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -746,6 +870,8 @@ class InvoiceFailedProperties extends $pb.GeneratedMessage {
     ..aD(3, _omitFieldNames ? '' : 'amount')
     ..aOS(4, _omitFieldNames ? '' : 'currency')
     ..aOS(5, _omitFieldNames ? '' : 'reason')
+    ..aOS(6, _omitFieldNames ? '' : 'planId')
+    ..aOS(7, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -812,6 +938,24 @@ class InvoiceFailedProperties extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(4);
   @$pb.TagNumber(5)
   void clearReason() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get planId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set planId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPlanId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPlanId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get planName => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set planName($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPlanName() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPlanName() => $_clearField(7);
 }
 
 class PaymentSucceededProperties extends $pb.GeneratedMessage {
@@ -821,6 +965,8 @@ class PaymentSucceededProperties extends $pb.GeneratedMessage {
     $core.String? subscriptionId,
     $core.double? amount,
     $core.String? currency,
+    $core.String? planId,
+    $core.String? planName,
   }) {
     final result = create();
     if (paymentId != null) result.paymentId = paymentId;
@@ -828,6 +974,8 @@ class PaymentSucceededProperties extends $pb.GeneratedMessage {
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (amount != null) result.amount = amount;
     if (currency != null) result.currency = currency;
+    if (planId != null) result.planId = planId;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -850,6 +998,8 @@ class PaymentSucceededProperties extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'subscriptionId')
     ..aD(4, _omitFieldNames ? '' : 'amount')
     ..aOS(5, _omitFieldNames ? '' : 'currency')
+    ..aOS(6, _omitFieldNames ? '' : 'planId')
+    ..aOS(7, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -917,6 +1067,24 @@ class PaymentSucceededProperties extends $pb.GeneratedMessage {
   $core.bool hasCurrency() => $_has(4);
   @$pb.TagNumber(5)
   void clearCurrency() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get planId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set planId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPlanId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPlanId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get planName => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set planName($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPlanName() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPlanName() => $_clearField(7);
 }
 
 class PaymentFailedProperties extends $pb.GeneratedMessage {
@@ -927,6 +1095,8 @@ class PaymentFailedProperties extends $pb.GeneratedMessage {
     $core.double? amount,
     $core.String? currency,
     $core.String? reason,
+    $core.String? planId,
+    $core.String? planName,
   }) {
     final result = create();
     if (paymentId != null) result.paymentId = paymentId;
@@ -935,6 +1105,8 @@ class PaymentFailedProperties extends $pb.GeneratedMessage {
     if (amount != null) result.amount = amount;
     if (currency != null) result.currency = currency;
     if (reason != null) result.reason = reason;
+    if (planId != null) result.planId = planId;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -958,6 +1130,8 @@ class PaymentFailedProperties extends $pb.GeneratedMessage {
     ..aD(4, _omitFieldNames ? '' : 'amount')
     ..aOS(5, _omitFieldNames ? '' : 'currency')
     ..aOS(6, _omitFieldNames ? '' : 'reason')
+    ..aOS(7, _omitFieldNames ? '' : 'planId')
+    ..aOS(8, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1033,6 +1207,24 @@ class PaymentFailedProperties extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(5);
   @$pb.TagNumber(6)
   void clearReason() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get planId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set planId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPlanId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPlanId() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get planName => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set planName($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPlanName() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPlanName() => $_clearField(8);
 }
 
 class PaymentMethodAddedProperties extends $pb.GeneratedMessage {
@@ -1179,10 +1371,12 @@ class TrialStartedProperties extends $pb.GeneratedMessage {
   factory TrialStartedProperties({
     $core.String? trialId,
     $core.String? planId,
+    $core.String? planName,
   }) {
     final result = create();
     if (trialId != null) result.trialId = trialId;
     if (planId != null) result.planId = planId;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -1202,6 +1396,7 @@ class TrialStartedProperties extends $pb.GeneratedMessage {
       createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'trialId')
     ..aOS(2, _omitFieldNames ? '' : 'planId')
+    ..aOS(3, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1241,18 +1436,35 @@ class TrialStartedProperties extends $pb.GeneratedMessage {
   $core.bool hasPlanId() => $_has(1);
   @$pb.TagNumber(2)
   void clearPlanId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get planName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set planName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPlanName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPlanName() => $_clearField(3);
 }
 
+/// `amount` is the price of the plan the trial converted to. The first charge
+/// arrives as its own invoice_paid or payment_succeeded, so don't sum the two.
 class TrialConvertedProperties extends $pb.GeneratedMessage {
   factory TrialConvertedProperties({
     $core.String? trialId,
     $core.String? subscriptionId,
     $core.String? planId,
+    $core.double? amount,
+    $core.String? currency,
+    $core.String? planName,
   }) {
     final result = create();
     if (trialId != null) result.trialId = trialId;
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (planId != null) result.planId = planId;
+    if (amount != null) result.amount = amount;
+    if (currency != null) result.currency = currency;
+    if (planName != null) result.planName = planName;
     return result;
   }
 
@@ -1273,6 +1485,9 @@ class TrialConvertedProperties extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'trialId')
     ..aOS(2, _omitFieldNames ? '' : 'subscriptionId')
     ..aOS(3, _omitFieldNames ? '' : 'planId')
+    ..aD(4, _omitFieldNames ? '' : 'amount')
+    ..aOS(5, _omitFieldNames ? '' : 'currency')
+    ..aOS(6, _omitFieldNames ? '' : 'planName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1321,6 +1536,33 @@ class TrialConvertedProperties extends $pb.GeneratedMessage {
   $core.bool hasPlanId() => $_has(2);
   @$pb.TagNumber(3)
   void clearPlanId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.double get amount => $_getN(3);
+  @$pb.TagNumber(4)
+  set amount($core.double value) => $_setDouble(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAmount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAmount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get currency => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set currency($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCurrency() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCurrency() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get planName => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set planName($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPlanName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPlanName() => $_clearField(6);
 }
 
 class RefundFailedProperties extends $pb.GeneratedMessage {

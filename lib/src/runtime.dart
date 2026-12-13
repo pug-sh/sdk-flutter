@@ -483,10 +483,13 @@ class PugClient with WidgetsBindingObserver {
     final previousRoute = _navigation.referrer;
     final autoProperties = mapper.mapAutoProperties({
       r'$projectId': projectId,
-      r'$sdkVersion': pugSdkVersion,
       if (currentRoute != null) r'$url': currentRoute,
       if (previousRoute != null) r'$referrer': previousRoute,
       ..._autoPropertyProvider.properties(),
+      // Last, so a custom provider can neither replace nor remove them, as
+      // pug's docs/architecture/ingestion.md requires of every SDK.
+      r'$lib': pugSdkName,
+      r'$sdkVersion': pugSdkVersion,
     });
     final now = _clock.nowMillis();
     final updatedSession = _identity.touchSession(session, now);

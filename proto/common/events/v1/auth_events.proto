@@ -1,18 +1,31 @@
-edition = "2023";
+edition = "2024";
 package common.events.v1;
 
 import "common/events/v1/options.proto";
+import option "google/protobuf/cpp_features.proto";
+
+// The Flutter SDK discovers these messages from unprefixed source declarations.
+option features.default_symbol_visibility = EXPORT_TOP_LEVEL;
+option features.enforce_naming_style = STYLE2026;
+option features.(pb.cpp).string_type = STRING;
+option features.(pb.cpp).enum_name_uses_string_view = false;
 
 option go_package = "github.com/pug-sh/pug/internal/gen/proto/common/events/v1;commoneventsv1";
 
 // Auth events.
 
+// `method` is how the person signed up. Common values: "email", "google",
+// "github", "apple", "sso" (an organization's SAML or OIDC identity provider).
 message SignupProperties {
   option (common.events.v1.kind) = "signup";
+  string method = 1;
 }
 
+// `method` is how the person signed in. Common values: "email", "google",
+// "github", "apple", "sso" (an organization's SAML or OIDC identity provider).
 message SigninProperties {
   option (common.events.v1.kind) = "signin";
+  string method = 1;
 }
 
 message SignoutProperties {

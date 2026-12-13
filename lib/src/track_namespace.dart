@@ -73,6 +73,7 @@ class TrackNamespace {
     String? category,
     String? brand,
     String? sku,
+    String? productName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -90,6 +91,7 @@ class TrackNamespace {
           if (category != null) 'category': category,
           if (brand != null) 'brand': brand,
           if (sku != null) 'sku': sku,
+          if (productName != null) 'productName': productName,
         },
         extras: extras,
       ),
@@ -936,6 +938,7 @@ class TrackNamespace {
     String? conversationType,
     String? reason,
     String? threadId,
+    String? messageType,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -950,6 +953,7 @@ class TrackNamespace {
           if (conversationType != null) 'conversationType': conversationType,
           if (reason != null) 'reason': reason,
           if (threadId != null) 'threadId': threadId,
+          if (messageType != null) 'messageType': messageType,
         },
         extras: extras,
       ),
@@ -967,6 +971,8 @@ class TrackNamespace {
     String? messageId,
     String? conversationType,
     String? threadId,
+    String? messageType,
+    int? characterCount,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -980,6 +986,8 @@ class TrackNamespace {
           if (messageId != null) 'messageId': messageId,
           if (conversationType != null) 'conversationType': conversationType,
           if (threadId != null) 'threadId': threadId,
+          if (messageType != null) 'messageType': messageType,
+          if (characterCount != null) 'characterCount': characterCount,
         },
         extras: extras,
       ),
@@ -998,6 +1006,7 @@ class TrackNamespace {
     String? messageId,
     String? conversationType,
     String? threadId,
+    String? messageType,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -1012,6 +1021,7 @@ class TrackNamespace {
           if (messageId != null) 'messageId': messageId,
           if (conversationType != null) 'conversationType': conversationType,
           if (threadId != null) 'threadId': threadId,
+          if (messageType != null) 'messageType': messageType,
         },
         extras: extras,
       ),
@@ -1029,6 +1039,7 @@ class TrackNamespace {
     String? messageId,
     String? conversationType,
     String? threadId,
+    String? messageType,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -1042,6 +1053,7 @@ class TrackNamespace {
           if (messageId != null) 'messageId': messageId,
           if (conversationType != null) 'conversationType': conversationType,
           if (threadId != null) 'threadId': threadId,
+          if (messageType != null) 'messageType': messageType,
         },
         extras: extras,
       ),
@@ -1059,6 +1071,7 @@ class TrackNamespace {
     String? messageId,
     String? conversationType,
     String? threadId,
+    String? messageType,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -1072,6 +1085,7 @@ class TrackNamespace {
           if (messageId != null) 'messageId': messageId,
           if (conversationType != null) 'conversationType': conversationType,
           if (threadId != null) 'threadId': threadId,
+          if (messageType != null) 'messageType': messageType,
         },
         extras: extras,
       ),
@@ -1165,6 +1179,7 @@ class TrackNamespace {
     String? messageId,
     String? conversationType,
     String? threadId,
+    String? messageType,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -1178,6 +1193,7 @@ class TrackNamespace {
           if (messageId != null) 'messageId': messageId,
           if (conversationType != null) 'conversationType': conversationType,
           if (threadId != null) 'threadId': threadId,
+          if (messageType != null) 'messageType': messageType,
         },
         extras: extras,
       ),
@@ -1449,6 +1465,8 @@ class TrackNamespace {
     String? couponCode,
     String? cartId,
     String? reason,
+    double? discountAmount,
+    String? currency,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -1462,6 +1480,8 @@ class TrackNamespace {
           if (couponCode != null) 'couponCode': couponCode,
           if (cartId != null) 'cartId': cartId,
           if (reason != null) 'reason': reason,
+          if (discountAmount != null) 'discountAmount': discountAmount,
+          if (currency != null) 'currency': currency,
         },
         extras: extras,
       ),
@@ -1931,6 +1951,8 @@ class TrackNamespace {
     double? amount,
     String? currency,
     String? reason,
+    String? planId,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -1945,6 +1967,8 @@ class TrackNamespace {
           if (amount != null) 'amount': amount,
           if (currency != null) 'currency': currency,
           if (reason != null) 'reason': reason,
+          if (planId != null) 'planId': planId,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -1962,6 +1986,8 @@ class TrackNamespace {
     String? subscriptionId,
     double? amount,
     String? currency,
+    String? planId,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -1975,6 +2001,8 @@ class TrackNamespace {
           if (subscriptionId != null) 'subscriptionId': subscriptionId,
           if (amount != null) 'amount': amount,
           if (currency != null) 'currency': currency,
+          if (planId != null) 'planId': planId,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -2214,6 +2242,8 @@ class TrackNamespace {
     double? amount,
     String? currency,
     String? reason,
+    String? planId,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2229,6 +2259,8 @@ class TrackNamespace {
           if (amount != null) 'amount': amount,
           if (currency != null) 'currency': currency,
           if (reason != null) 'reason': reason,
+          if (planId != null) 'planId': planId,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -2299,6 +2331,8 @@ class TrackNamespace {
     String? subscriptionId,
     double? amount,
     String? currency,
+    String? planId,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2313,6 +2347,8 @@ class TrackNamespace {
           if (subscriptionId != null) 'subscriptionId': subscriptionId,
           if (amount != null) 'amount': amount,
           if (currency != null) 'currency': currency,
+          if (planId != null) 'planId': planId,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -2400,6 +2436,8 @@ class TrackNamespace {
     String? category,
     String? brand,
     String? sku,
+    String? productName,
+    String? paymentMethod,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2417,6 +2455,8 @@ class TrackNamespace {
           if (category != null) 'category': category,
           if (brand != null) 'brand': brand,
           if (sku != null) 'sku': sku,
+          if (productName != null) 'productName': productName,
+          if (paymentMethod != null) 'paymentMethod': paymentMethod,
         },
         extras: extras,
       ),
@@ -2530,6 +2570,7 @@ class TrackNamespace {
     String? category,
     String? brand,
     String? sku,
+    String? productName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2547,6 +2588,7 @@ class TrackNamespace {
           if (category != null) 'category': category,
           if (brand != null) 'brand': brand,
           if (sku != null) 'sku': sku,
+          if (productName != null) 'productName': productName,
         },
         extras: extras,
       ),
@@ -2662,6 +2704,9 @@ class TrackNamespace {
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
   void share({
+    String? contentType,
+    String? method,
+    String? itemId,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2670,7 +2715,11 @@ class TrackNamespace {
       eventName,
       props: _merge(
         methodName: 'share',
-        explicit: <String, Object?>{},
+        explicit: <String, Object?>{
+          if (contentType != null) 'contentType': contentType,
+          if (method != null) 'method': method,
+          if (itemId != null) 'itemId': itemId,
+        },
         extras: extras,
       ),
       options: options,
@@ -2683,6 +2732,7 @@ class TrackNamespace {
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
   void signin({
+    String? method,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2691,7 +2741,7 @@ class TrackNamespace {
       eventName,
       props: _merge(
         methodName: 'signin',
-        explicit: <String, Object?>{},
+        explicit: <String, Object?>{if (method != null) 'method': method},
         extras: extras,
       ),
       options: options,
@@ -2725,6 +2775,7 @@ class TrackNamespace {
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
   void signup({
+    String? method,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2733,7 +2784,7 @@ class TrackNamespace {
       eventName,
       props: _merge(
         methodName: 'signup',
-        explicit: <String, Object?>{},
+        explicit: <String, Object?>{if (method != null) 'method': method},
         extras: extras,
       ),
       options: options,
@@ -2775,6 +2826,7 @@ class TrackNamespace {
     required String subscriptionId,
     String? planId,
     String? reason,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2787,6 +2839,7 @@ class TrackNamespace {
           'subscriptionId': subscriptionId,
           if (planId != null) 'planId': planId,
           if (reason != null) 'reason': reason,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -2803,6 +2856,8 @@ class TrackNamespace {
     required String subscriptionId,
     String? previousPlanId,
     String? newPlanId,
+    String? previousPlanName,
+    String? newPlanName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2815,6 +2870,8 @@ class TrackNamespace {
           'subscriptionId': subscriptionId,
           if (previousPlanId != null) 'previousPlanId': previousPlanId,
           if (newPlanId != null) 'newPlanId': newPlanId,
+          if (previousPlanName != null) 'previousPlanName': previousPlanName,
+          if (newPlanName != null) 'newPlanName': newPlanName,
         },
         extras: extras,
       ),
@@ -2831,6 +2888,7 @@ class TrackNamespace {
     required String subscriptionId,
     String? planId,
     String? reason,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2843,6 +2901,7 @@ class TrackNamespace {
           'subscriptionId': subscriptionId,
           if (planId != null) 'planId': planId,
           if (reason != null) 'reason': reason,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -2860,6 +2919,7 @@ class TrackNamespace {
     String? planId,
     double? amount,
     String? currency,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2873,6 +2933,7 @@ class TrackNamespace {
           if (planId != null) 'planId': planId,
           if (amount != null) 'amount': amount,
           if (currency != null) 'currency': currency,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -2889,6 +2950,7 @@ class TrackNamespace {
     required String subscriptionId,
     String? planId,
     String? reason,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2901,6 +2963,7 @@ class TrackNamespace {
           'subscriptionId': subscriptionId,
           if (planId != null) 'planId': planId,
           if (reason != null) 'reason': reason,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -2918,6 +2981,7 @@ class TrackNamespace {
     String? planId,
     double? amount,
     String? currency,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2931,6 +2995,7 @@ class TrackNamespace {
           if (planId != null) 'planId': planId,
           if (amount != null) 'amount': amount,
           if (currency != null) 'currency': currency,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -2947,6 +3012,7 @@ class TrackNamespace {
     required String subscriptionId,
     String? planId,
     String? trialId,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -2959,6 +3025,7 @@ class TrackNamespace {
           'subscriptionId': subscriptionId,
           if (planId != null) 'planId': planId,
           if (trialId != null) 'trialId': trialId,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -3103,6 +3170,9 @@ class TrackNamespace {
     String? trialId,
     String? subscriptionId,
     String? planId,
+    double? amount,
+    String? currency,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -3115,6 +3185,9 @@ class TrackNamespace {
           if (trialId != null) 'trialId': trialId,
           if (subscriptionId != null) 'subscriptionId': subscriptionId,
           if (planId != null) 'planId': planId,
+          if (amount != null) 'amount': amount,
+          if (currency != null) 'currency': currency,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -3130,6 +3203,7 @@ class TrackNamespace {
   void trialStarted({
     String? trialId,
     String? planId,
+    String? planName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -3141,6 +3215,7 @@ class TrackNamespace {
         explicit: <String, Object?>{
           if (trialId != null) 'trialId': trialId,
           if (planId != null) 'planId': planId,
+          if (planName != null) 'planName': planName,
         },
         extras: extras,
       ),
@@ -3282,6 +3357,9 @@ class TrackNamespace {
     String? wishlistId,
     double? price,
     String? currency,
+    String? category,
+    String? brand,
+    String? productName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -3295,6 +3373,9 @@ class TrackNamespace {
           if (wishlistId != null) 'wishlistId': wishlistId,
           if (price != null) 'price': price,
           if (currency != null) 'currency': currency,
+          if (category != null) 'category': category,
+          if (brand != null) 'brand': brand,
+          if (productName != null) 'productName': productName,
         },
         extras: extras,
       ),
@@ -3310,6 +3391,11 @@ class TrackNamespace {
   void wishlistRemoved({
     required String productId,
     String? wishlistId,
+    double? price,
+    String? currency,
+    String? category,
+    String? brand,
+    String? productName,
     Map<String, Object?> extras = const {},
     TrackOptions options = const TrackOptions(),
   }) {
@@ -3321,6 +3407,11 @@ class TrackNamespace {
         explicit: <String, Object?>{
           'productId': productId,
           if (wishlistId != null) 'wishlistId': wishlistId,
+          if (price != null) 'price': price,
+          if (currency != null) 'currency': currency,
+          if (category != null) 'category': category,
+          if (brand != null) 'brand': brand,
+          if (productName != null) 'productName': productName,
         },
         extras: extras,
       ),

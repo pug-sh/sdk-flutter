@@ -453,6 +453,7 @@ class Event extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearEventId() => $_clearField(1);
 
+  /// Every pug SDK sets $lib and $sdkVersion here; see docs/architecture/ingestion.md.
   @$pb.TagNumber(2)
   $pb.PbMap<$core.String, $1.PropertyValue> get autoProperties => $_getMap(1);
 

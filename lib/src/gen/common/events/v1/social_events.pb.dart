@@ -16,8 +16,22 @@ import 'package:protobuf/protobuf.dart' as $pb;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
+/// Common `content_type` values: "article", "product", "image", "video",
+/// "link". Common `method` values: "copy_link", "email", "sms", "whatsapp",
+/// "facebook", "x", "linkedin". `item_id` is the shared item's own
+/// identifier, such as a product or post id.
 class ShareProperties extends $pb.GeneratedMessage {
-  factory ShareProperties() => create();
+  factory ShareProperties({
+    $core.String? contentType,
+    $core.String? method,
+    $core.String? itemId,
+  }) {
+    final result = create();
+    if (contentType != null) result.contentType = contentType;
+    if (method != null) result.method = method;
+    if (itemId != null) result.itemId = itemId;
+    return result;
+  }
 
   ShareProperties._();
 
@@ -33,6 +47,9 @@ class ShareProperties extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'common.events.v1'),
       createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'contentType')
+    ..aOS(2, _omitFieldNames ? '' : 'method')
+    ..aOS(3, _omitFieldNames ? '' : 'itemId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -53,7 +70,36 @@ class ShareProperties extends $pb.GeneratedMessage {
   static ShareProperties getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<ShareProperties>(create);
   static ShareProperties? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get contentType => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set contentType($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasContentType() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearContentType() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get method => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set method($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMethod() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMethod() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get itemId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set itemId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasItemId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearItemId() => $_clearField(3);
 }
 
+const $core.bool _omitFieldNames =
+    $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =
     $core.bool.fromEnvironment('protobuf.omit_message_names');

@@ -1007,6 +1007,7 @@ class ChatMessageFailedProperties extends $pb.GeneratedMessage {
     $core.String? conversationType,
     $core.String? reason,
     $core.String? threadId,
+    $core.String? messageType,
   }) {
     final result = create();
     if (conversationId != null) result.conversationId = conversationId;
@@ -1014,6 +1015,7 @@ class ChatMessageFailedProperties extends $pb.GeneratedMessage {
     if (conversationType != null) result.conversationType = conversationType;
     if (reason != null) result.reason = reason;
     if (threadId != null) result.threadId = threadId;
+    if (messageType != null) result.messageType = messageType;
     return result;
   }
 
@@ -1036,6 +1038,7 @@ class ChatMessageFailedProperties extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'conversationType')
     ..aOS(4, _omitFieldNames ? '' : 'reason')
     ..aOS(5, _omitFieldNames ? '' : 'threadId')
+    ..aOS(6, _omitFieldNames ? '' : 'messageType')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1104,6 +1107,15 @@ class ChatMessageFailedProperties extends $pb.GeneratedMessage {
   $core.bool hasThreadId() => $_has(4);
   @$pb.TagNumber(5)
   void clearThreadId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get messageType => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set messageType($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMessageType() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMessageType() => $_clearField(6);
 }
 
 class ChatMessageReadProperties extends $pb.GeneratedMessage {
@@ -1112,12 +1124,14 @@ class ChatMessageReadProperties extends $pb.GeneratedMessage {
     $core.String? messageId,
     $core.String? conversationType,
     $core.String? threadId,
+    $core.String? messageType,
   }) {
     final result = create();
     if (conversationId != null) result.conversationId = conversationId;
     if (messageId != null) result.messageId = messageId;
     if (conversationType != null) result.conversationType = conversationType;
     if (threadId != null) result.threadId = threadId;
+    if (messageType != null) result.messageType = messageType;
     return result;
   }
 
@@ -1139,6 +1153,7 @@ class ChatMessageReadProperties extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'messageId')
     ..aOS(3, _omitFieldNames ? '' : 'conversationType')
     ..aOS(4, _omitFieldNames ? '' : 'threadId')
+    ..aOS(5, _omitFieldNames ? '' : 'messageType')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1196,6 +1211,15 @@ class ChatMessageReadProperties extends $pb.GeneratedMessage {
   $core.bool hasThreadId() => $_has(3);
   @$pb.TagNumber(4)
   void clearThreadId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get messageType => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set messageType($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMessageType() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMessageType() => $_clearField(5);
 }
 
 class ChatMessageDeletedProperties extends $pb.GeneratedMessage {
@@ -1205,6 +1229,7 @@ class ChatMessageDeletedProperties extends $pb.GeneratedMessage {
     $core.String? conversationType,
     $core.String? reason,
     $core.String? threadId,
+    $core.String? messageType,
   }) {
     final result = create();
     if (conversationId != null) result.conversationId = conversationId;
@@ -1212,6 +1237,7 @@ class ChatMessageDeletedProperties extends $pb.GeneratedMessage {
     if (conversationType != null) result.conversationType = conversationType;
     if (reason != null) result.reason = reason;
     if (threadId != null) result.threadId = threadId;
+    if (messageType != null) result.messageType = messageType;
     return result;
   }
 
@@ -1234,6 +1260,7 @@ class ChatMessageDeletedProperties extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'conversationType')
     ..aOS(4, _omitFieldNames ? '' : 'reason')
     ..aOS(5, _omitFieldNames ? '' : 'threadId')
+    ..aOS(6, _omitFieldNames ? '' : 'messageType')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1302,20 +1329,34 @@ class ChatMessageDeletedProperties extends $pb.GeneratedMessage {
   $core.bool hasThreadId() => $_has(4);
   @$pb.TagNumber(5)
   void clearThreadId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get messageType => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set messageType($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMessageType() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMessageType() => $_clearField(6);
 }
 
+/// `character_count` is the message's length after the edit.
 class ChatMessageEditedProperties extends $pb.GeneratedMessage {
   factory ChatMessageEditedProperties({
     $core.String? conversationId,
     $core.String? messageId,
     $core.String? conversationType,
     $core.String? threadId,
+    $core.String? messageType,
+    $core.int? characterCount,
   }) {
     final result = create();
     if (conversationId != null) result.conversationId = conversationId;
     if (messageId != null) result.messageId = messageId;
     if (conversationType != null) result.conversationType = conversationType;
     if (threadId != null) result.threadId = threadId;
+    if (messageType != null) result.messageType = messageType;
+    if (characterCount != null) result.characterCount = characterCount;
     return result;
   }
 
@@ -1337,6 +1378,8 @@ class ChatMessageEditedProperties extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'messageId')
     ..aOS(3, _omitFieldNames ? '' : 'conversationType')
     ..aOS(4, _omitFieldNames ? '' : 'threadId')
+    ..aOS(5, _omitFieldNames ? '' : 'messageType')
+    ..aI(6, _omitFieldNames ? '' : 'characterCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1396,6 +1439,24 @@ class ChatMessageEditedProperties extends $pb.GeneratedMessage {
   $core.bool hasThreadId() => $_has(3);
   @$pb.TagNumber(4)
   void clearThreadId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get messageType => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set messageType($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMessageType() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMessageType() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get characterCount => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set characterCount($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCharacterCount() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCharacterCount() => $_clearField(6);
 }
 
 class ChatMessagePinnedProperties extends $pb.GeneratedMessage {
@@ -1404,12 +1465,14 @@ class ChatMessagePinnedProperties extends $pb.GeneratedMessage {
     $core.String? messageId,
     $core.String? conversationType,
     $core.String? threadId,
+    $core.String? messageType,
   }) {
     final result = create();
     if (conversationId != null) result.conversationId = conversationId;
     if (messageId != null) result.messageId = messageId;
     if (conversationType != null) result.conversationType = conversationType;
     if (threadId != null) result.threadId = threadId;
+    if (messageType != null) result.messageType = messageType;
     return result;
   }
 
@@ -1431,6 +1494,7 @@ class ChatMessagePinnedProperties extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'messageId')
     ..aOS(3, _omitFieldNames ? '' : 'conversationType')
     ..aOS(4, _omitFieldNames ? '' : 'threadId')
+    ..aOS(5, _omitFieldNames ? '' : 'messageType')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1490,6 +1554,15 @@ class ChatMessagePinnedProperties extends $pb.GeneratedMessage {
   $core.bool hasThreadId() => $_has(3);
   @$pb.TagNumber(4)
   void clearThreadId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get messageType => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set messageType($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMessageType() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMessageType() => $_clearField(5);
 }
 
 class ChatMessageUnpinnedProperties extends $pb.GeneratedMessage {
@@ -1498,12 +1571,14 @@ class ChatMessageUnpinnedProperties extends $pb.GeneratedMessage {
     $core.String? messageId,
     $core.String? conversationType,
     $core.String? threadId,
+    $core.String? messageType,
   }) {
     final result = create();
     if (conversationId != null) result.conversationId = conversationId;
     if (messageId != null) result.messageId = messageId;
     if (conversationType != null) result.conversationType = conversationType;
     if (threadId != null) result.threadId = threadId;
+    if (messageType != null) result.messageType = messageType;
     return result;
   }
 
@@ -1525,6 +1600,7 @@ class ChatMessageUnpinnedProperties extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'messageId')
     ..aOS(3, _omitFieldNames ? '' : 'conversationType')
     ..aOS(4, _omitFieldNames ? '' : 'threadId')
+    ..aOS(5, _omitFieldNames ? '' : 'messageType')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1584,6 +1660,15 @@ class ChatMessageUnpinnedProperties extends $pb.GeneratedMessage {
   $core.bool hasThreadId() => $_has(3);
   @$pb.TagNumber(4)
   void clearThreadId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get messageType => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set messageType($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMessageType() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMessageType() => $_clearField(5);
 }
 
 class ChatTypingStartedProperties extends $pb.GeneratedMessage {
@@ -2363,7 +2448,7 @@ class ChatCallRecordingStartedProperties extends $pb.GeneratedMessage {
   void clearCallId() => $_clearField(2);
 }
 
-/// mute_duration is optional — populate when the mute is time-bounded
+/// mute_duration is optional: populate when the mute is time-bounded
 /// (e.g. "mute for 1h"); leave unset for indefinite mutes.
 class ChatMemberMutedProperties extends $pb.GeneratedMessage {
   factory ChatMemberMutedProperties({

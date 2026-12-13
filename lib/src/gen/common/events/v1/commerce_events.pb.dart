@@ -144,7 +144,7 @@ class ProductViewedProperties extends $pb.GeneratedMessage {
   void clearCurrency() => $_clearField(7);
 }
 
-/// A list/category/search-results impression — fired when the user views a
+/// A list/category/search-results impression, fired when the user views a
 /// collection of products rather than a single product detail page.
 class ProductListViewedProperties extends $pb.GeneratedMessage {
   factory ProductListViewedProperties({
@@ -250,6 +250,7 @@ class AddToCartProperties extends $pb.GeneratedMessage {
     $core.String? category,
     $core.String? brand,
     $core.String? sku,
+    $core.String? productName,
   }) {
     final result = create();
     if (productId != null) result.productId = productId;
@@ -260,6 +261,7 @@ class AddToCartProperties extends $pb.GeneratedMessage {
     if (category != null) result.category = category;
     if (brand != null) result.brand = brand;
     if (sku != null) result.sku = sku;
+    if (productName != null) result.productName = productName;
     return result;
   }
 
@@ -285,6 +287,7 @@ class AddToCartProperties extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'category')
     ..aOS(7, _omitFieldNames ? '' : 'brand')
     ..aOS(8, _omitFieldNames ? '' : 'sku')
+    ..aOS(9, _omitFieldNames ? '' : 'productName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -377,6 +380,15 @@ class AddToCartProperties extends $pb.GeneratedMessage {
   $core.bool hasSku() => $_has(7);
   @$pb.TagNumber(8)
   void clearSku() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get productName => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set productName($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasProductName() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearProductName() => $_clearField(9);
 }
 
 class RemoveFromCartProperties extends $pb.GeneratedMessage {
@@ -389,6 +401,7 @@ class RemoveFromCartProperties extends $pb.GeneratedMessage {
     $core.String? category,
     $core.String? brand,
     $core.String? sku,
+    $core.String? productName,
   }) {
     final result = create();
     if (productId != null) result.productId = productId;
@@ -399,6 +412,7 @@ class RemoveFromCartProperties extends $pb.GeneratedMessage {
     if (category != null) result.category = category;
     if (brand != null) result.brand = brand;
     if (sku != null) result.sku = sku;
+    if (productName != null) result.productName = productName;
     return result;
   }
 
@@ -424,6 +438,7 @@ class RemoveFromCartProperties extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'category')
     ..aOS(7, _omitFieldNames ? '' : 'brand')
     ..aOS(8, _omitFieldNames ? '' : 'sku')
+    ..aOS(9, _omitFieldNames ? '' : 'productName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -517,6 +532,15 @@ class RemoveFromCartProperties extends $pb.GeneratedMessage {
   $core.bool hasSku() => $_has(7);
   @$pb.TagNumber(8)
   void clearSku() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get productName => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set productName($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasProductName() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearProductName() => $_clearField(9);
 }
 
 class CartViewedProperties extends $pb.GeneratedMessage {
@@ -616,12 +640,18 @@ class WishlistAddedProperties extends $pb.GeneratedMessage {
     $core.String? wishlistId,
     $core.double? price,
     $core.String? currency,
+    $core.String? category,
+    $core.String? brand,
+    $core.String? productName,
   }) {
     final result = create();
     if (productId != null) result.productId = productId;
     if (wishlistId != null) result.wishlistId = wishlistId;
     if (price != null) result.price = price;
     if (currency != null) result.currency = currency;
+    if (category != null) result.category = category;
+    if (brand != null) result.brand = brand;
+    if (productName != null) result.productName = productName;
     return result;
   }
 
@@ -643,6 +673,9 @@ class WishlistAddedProperties extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'wishlistId')
     ..aD(3, _omitFieldNames ? '' : 'price')
     ..aOS(4, _omitFieldNames ? '' : 'currency')
+    ..aOS(5, _omitFieldNames ? '' : 'category')
+    ..aOS(6, _omitFieldNames ? '' : 'brand')
+    ..aOS(7, _omitFieldNames ? '' : 'productName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -700,16 +733,53 @@ class WishlistAddedProperties extends $pb.GeneratedMessage {
   $core.bool hasCurrency() => $_has(3);
   @$pb.TagNumber(4)
   void clearCurrency() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get category => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set category($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCategory() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCategory() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get brand => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set brand($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBrand() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBrand() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get productName => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set productName($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasProductName() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearProductName() => $_clearField(7);
 }
 
 class WishlistRemovedProperties extends $pb.GeneratedMessage {
   factory WishlistRemovedProperties({
     $core.String? productId,
     $core.String? wishlistId,
+    $core.double? price,
+    $core.String? currency,
+    $core.String? category,
+    $core.String? brand,
+    $core.String? productName,
   }) {
     final result = create();
     if (productId != null) result.productId = productId;
     if (wishlistId != null) result.wishlistId = wishlistId;
+    if (price != null) result.price = price;
+    if (currency != null) result.currency = currency;
+    if (category != null) result.category = category;
+    if (brand != null) result.brand = brand;
+    if (productName != null) result.productName = productName;
     return result;
   }
 
@@ -729,6 +799,11 @@ class WishlistRemovedProperties extends $pb.GeneratedMessage {
       createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'productId')
     ..aOS(2, _omitFieldNames ? '' : 'wishlistId')
+    ..aD(3, _omitFieldNames ? '' : 'price')
+    ..aOS(4, _omitFieldNames ? '' : 'currency')
+    ..aOS(5, _omitFieldNames ? '' : 'category')
+    ..aOS(6, _omitFieldNames ? '' : 'brand')
+    ..aOS(7, _omitFieldNames ? '' : 'productName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -768,6 +843,51 @@ class WishlistRemovedProperties extends $pb.GeneratedMessage {
   $core.bool hasWishlistId() => $_has(1);
   @$pb.TagNumber(2)
   void clearWishlistId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.double get price => $_getN(2);
+  @$pb.TagNumber(3)
+  set price($core.double value) => $_setDouble(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPrice() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPrice() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get currency => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set currency($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCurrency() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCurrency() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get category => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set category($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCategory() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCategory() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get brand => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set brand($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBrand() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBrand() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get productName => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set productName($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasProductName() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearProductName() => $_clearField(7);
 }
 
 class CouponAppliedProperties extends $pb.GeneratedMessage {
@@ -880,12 +1000,16 @@ class CouponRemovedProperties extends $pb.GeneratedMessage {
     $core.String? couponCode,
     $core.String? cartId,
     $core.String? reason,
+    $core.double? discountAmount,
+    $core.String? currency,
   }) {
     final result = create();
     if (couponId != null) result.couponId = couponId;
     if (couponCode != null) result.couponCode = couponCode;
     if (cartId != null) result.cartId = cartId;
     if (reason != null) result.reason = reason;
+    if (discountAmount != null) result.discountAmount = discountAmount;
+    if (currency != null) result.currency = currency;
     return result;
   }
 
@@ -907,6 +1031,8 @@ class CouponRemovedProperties extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'couponCode')
     ..aOS(3, _omitFieldNames ? '' : 'cartId')
     ..aOS(4, _omitFieldNames ? '' : 'reason')
+    ..aD(5, _omitFieldNames ? '' : 'discountAmount')
+    ..aOS(6, _omitFieldNames ? '' : 'currency')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -964,6 +1090,24 @@ class CouponRemovedProperties extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(3);
   @$pb.TagNumber(4)
   void clearReason() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.double get discountAmount => $_getN(4);
+  @$pb.TagNumber(5)
+  set discountAmount($core.double value) => $_setDouble(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDiscountAmount() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDiscountAmount() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get currency => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set currency($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCurrency() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCurrency() => $_clearField(6);
 }
 
 class CheckoutStartedProperties extends $pb.GeneratedMessage {
@@ -1165,8 +1309,9 @@ class CheckoutStepCompletedProperties extends $pb.GeneratedMessage {
   void clearStepIndex() => $_clearField(3);
 }
 
-/// Equivalent to Segment's "Order Completed" event. Fires once per successful
-/// order, after payment is confirmed.
+/// Fires once per successful order, after payment is confirmed. Common
+/// `payment_method` values: "card", "apple_pay", "google_pay", "paypal",
+/// "upi", "sepa_debit", "ach", "ideal".
 class PurchaseProperties extends $pb.GeneratedMessage {
   factory PurchaseProperties({
     $core.String? productId,
@@ -1177,6 +1322,8 @@ class PurchaseProperties extends $pb.GeneratedMessage {
     $core.String? category,
     $core.String? brand,
     $core.String? sku,
+    $core.String? productName,
+    $core.String? paymentMethod,
   }) {
     final result = create();
     if (productId != null) result.productId = productId;
@@ -1187,6 +1334,8 @@ class PurchaseProperties extends $pb.GeneratedMessage {
     if (category != null) result.category = category;
     if (brand != null) result.brand = brand;
     if (sku != null) result.sku = sku;
+    if (productName != null) result.productName = productName;
+    if (paymentMethod != null) result.paymentMethod = paymentMethod;
     return result;
   }
 
@@ -1212,6 +1361,8 @@ class PurchaseProperties extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'category')
     ..aOS(7, _omitFieldNames ? '' : 'brand')
     ..aOS(8, _omitFieldNames ? '' : 'sku')
+    ..aOS(9, _omitFieldNames ? '' : 'productName')
+    ..aOS(10, _omitFieldNames ? '' : 'paymentMethod')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1304,6 +1455,24 @@ class PurchaseProperties extends $pb.GeneratedMessage {
   $core.bool hasSku() => $_has(7);
   @$pb.TagNumber(8)
   void clearSku() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get productName => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set productName($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasProductName() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearProductName() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get paymentMethod => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set paymentMethod($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasPaymentMethod() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearPaymentMethod() => $_clearField(10);
 }
 
 class OrderRefundedProperties extends $pb.GeneratedMessage {

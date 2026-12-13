@@ -96,7 +96,7 @@ class SubscribeRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearPlatform() => $_clearField(2);
 
-  /// Optional — when provided, links the device to a profile.
+  /// Optional. When provided, links the device to a profile.
   @$pb.TagNumber(3)
   $core.String get profileExternalId => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -106,7 +106,7 @@ class SubscribeRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearProfileExternalId() => $_clearField(3);
 
-  /// Optional — alternative to profile_external_id for linking.
+  /// Optional. Alternative to profile_external_id for linking.
   @$pb.TagNumber(4)
   $core.String get profileId => $_getSZ(3);
   @$pb.TagNumber(4)

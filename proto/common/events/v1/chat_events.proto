@@ -1,9 +1,16 @@
-edition = "2023";
+edition = "2024";
 package common.events.v1;
 
 import "buf/validate/validate.proto";
 import "google/protobuf/duration.proto";
 import "common/events/v1/options.proto";
+import option "google/protobuf/cpp_features.proto";
+
+// The Flutter SDK discovers these messages from unprefixed source declarations.
+option features.default_symbol_visibility = EXPORT_TOP_LEVEL;
+option features.enforce_naming_style = STYLE2026;
+option features.(pb.cpp).string_type = STRING;
+option features.(pb.cpp).enum_name_uses_string_view = false;
 
 option go_package = "github.com/pug-sh/pug/internal/gen/proto/common/events/v1;commoneventsv1";
 
@@ -22,7 +29,7 @@ option go_package = "github.com/pug-sh/pug/internal/gen/proto/common/events/v1;c
 //   call_type:         "audio", "video", "screen_share"
 //   attachment_type:   "image", "video", "audio", "file", "link", "sticker"
 //
-// chat_typing_started and chat_typing_stopped have no member_id field — the
+// chat_typing_started and chat_typing_stopped have no member_id field: the
 // typer is the SDK's distinct_id on the wrapping Event. Do not add member_id
 // "for clarity"; consumers can join on distinct_id when needed.
 
@@ -118,6 +125,7 @@ message ChatMessageFailedProperties {
   string conversation_type = 3;
   string reason = 4 [(buf.validate.field).required = true];
   string thread_id = 5;
+  string message_type = 6;
 }
 
 message ChatMessageReadProperties {
@@ -126,6 +134,7 @@ message ChatMessageReadProperties {
   string message_id = 2;
   string conversation_type = 3;
   string thread_id = 4;
+  string message_type = 5;
 }
 
 message ChatMessageDeletedProperties {
@@ -135,14 +144,18 @@ message ChatMessageDeletedProperties {
   string conversation_type = 3;
   string reason = 4;
   string thread_id = 5;
+  string message_type = 6;
 }
 
+// `character_count` is the message's length after the edit.
 message ChatMessageEditedProperties {
   option (common.events.v1.kind) = "chat_message_edited";
   string conversation_id = 1 [(buf.validate.field).required = true];
   string message_id = 2;
   string conversation_type = 3;
   string thread_id = 4;
+  string message_type = 5;
+  int32 character_count = 6 [(buf.validate.field).int32.gte = 0];
 }
 
 message ChatMessagePinnedProperties {
@@ -151,6 +164,7 @@ message ChatMessagePinnedProperties {
   string message_id = 2;
   string conversation_type = 3;
   string thread_id = 4;
+  string message_type = 5;
 }
 
 message ChatMessageUnpinnedProperties {
@@ -159,6 +173,7 @@ message ChatMessageUnpinnedProperties {
   string message_id = 2;
   string conversation_type = 3;
   string thread_id = 4;
+  string message_type = 5;
 }
 
 message ChatTypingStartedProperties {
@@ -227,7 +242,7 @@ message ChatCallRecordingStartedProperties {
   string call_id = 2 [(buf.validate.field).required = true];
 }
 
-// mute_duration is optional — populate when the mute is time-bounded
+// mute_duration is optional: populate when the mute is time-bounded
 // (e.g. "mute for 1h"); leave unset for indefinite mutes.
 message ChatMemberMutedProperties {
   option (common.events.v1.kind) = "chat_member_muted";

@@ -4,3 +4,9 @@
 ///
 /// Keep this in sync with the `version:` field in `pubspec.yaml`.
 const String pugSdkVersion = '0.2.0';
+
+/// Attached to every event as the `$lib` auto-property.
+///
+/// The repository's name, not the pub.dev package name: pug matches it
+/// exactly against its list of SDKs.
+const String pugSdkName = 'sdk-flutter';
