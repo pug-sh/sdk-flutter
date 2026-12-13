@@ -31,7 +31,7 @@ Or add it to `pubspec.yaml` directly:
 
 ```yaml
 dependencies:
-  pug_flutter: ^0.2.0
+  pug_flutter: ^0.3.0
 ```
 
 ## Initialize

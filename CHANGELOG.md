@@ -1,4 +1,4 @@
-## Unreleased
+## 0.3.0
 
 * **Breaking:** on macOS, Windows and Linux, `$osVersion` is the version alone,
   such as `14.5`, `10.0.22631` or the kernel release `6.8.0-45-generic`, where

@@ -3,7 +3,7 @@
 /// Attached to every event as the `$sdkVersion` auto-property.
 ///
 /// Keep this in sync with the `version:` field in `pubspec.yaml`.
-const String pugSdkVersion = '0.2.0';
+const String pugSdkVersion = '0.3.0';
 
 /// Attached to every event as the `$lib` auto-property.
 ///
