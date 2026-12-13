@@ -135,6 +135,7 @@ with `$` to keep them distinct from your properties:
 | Property | Value |
 | --- | --- |
 | `$projectId` | The project ID passed to `Pug.init(...)`. |
+| `$lib` | `sdk-flutter`, the SDK that sent the event. |
 | `$sdkVersion` | This package's version. |
 | `$platform` | `web` on Flutter web, otherwise the lowercase operating system reported by the target: `android`, `ios`, `macos`, `linux`, `windows`, and `fuchsia` today, with any other value passed through as-is. |
 | `$deviceType` | `tv`, `mobile`, or `desktop`. Omitted on web, where the host device is not detectable. Android TV reports `$platform: android` with `$deviceType: tv`, and an iOS app running on a Mac `$platform: ios` with `$deviceType: desktop` (device_info_plus 11.2.0 or later). |
@@ -171,6 +172,8 @@ await Pug.init(
   ),
 );
 ```
+
+A provider's properties can't replace or remove `$lib` or `$sdkVersion`.
 
 ## Tracking Consent
 

@@ -7,6 +7,9 @@
   on Linux uname's name, release and build. Filters and breakdowns on the old
   values miss the new events, except any sent when the SDK could not read the
   version, which still carry Dart's line.
+* Every event carries a `$lib` auto-property, `sdk-flutter`, naming the SDK
+  that sent it as `$sdkVersion` names its release. A custom
+  `PugAutoPropertyProvider` can no longer replace or remove either one.
 
 ## 0.2.0
 

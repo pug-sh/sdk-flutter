@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pug_flutter/pug_flutter.dart';
 
@@ -60,6 +63,93 @@ void main() {
     expect(autoProperties[r'$screenWidth']?.value, 390);
     expect(autoProperties[r'$screenHeight']?.value, 844);
     expect(autoProperties[r'$networkType']?.value, 'wifi');
+  });
+
+  group(r'$lib and $sdkVersion', () {
+    void expectSdkProperties(Event event) {
+      final lib = event.autoProperties[r'$lib'];
+      final version = event.autoProperties[r'$sdkVersion'];
+      expect(lib?.kind, 'stringValue', reason: event.kind);
+      expect(lib?.value, 'sdk-flutter', reason: event.kind);
+      expect(version?.kind, 'stringValue', reason: event.kind);
+      expect(version?.value, pugSdkVersion, reason: event.kind);
+    }
+
+    test('ride on tracked and automatic events', () {
+      final binding = TestWidgetsFlutterBinding.ensureInitialized();
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final client = testClient(
+        autoPropertyProvider: const PugStaticAutoPropertyProvider({
+          r'$appVersion': '1.0.0',
+        }),
+        autoTrack: true,
+        autoPageViews: true,
+        autoInstallEvents: true,
+        lifecycleBinding: binding,
+      );
+      client.notifyRouteChanged('/home', null);
+      client.track('custom_event');
+
+      final events = client.queue.peekUnlocked();
+      expect(events.map((event) => event.kind), [
+        'app_install',
+        'app_open',
+        'screen_view',
+        'custom_event',
+      ]);
+      events.forEach(expectSdkProperties);
+    });
+
+    test('ride on typed events', () async {
+      final transport = FakeTransport();
+      await Pug.init(
+        'project',
+        PugOptions(
+          apiKey: 'key',
+          transport: transport,
+          storage: MemoryPugStorage(),
+          logger: const NoopPugLogger(),
+          autoPropertyProvider: const PugStaticAutoPropertyProvider({}),
+          autoTrack: false,
+        ),
+      );
+      addTearDown(Pug.destroy);
+
+      Pug.track.signup(method: 'email');
+      await Pug.flush();
+
+      final event = transport.batches.single.single;
+      expect(event.kind, 'signup');
+      expectSdkProperties(event);
+    });
+
+    test("an app's provider and props can't replace or remove them", () {
+      for (final value in ['my-wrapper', null]) {
+        final client = testClient(
+          autoPropertyProvider: PugStaticAutoPropertyProvider({
+            r'$lib': value,
+            r'$sdkVersion': value,
+          }),
+        );
+        client.track(
+          'custom_event',
+          props: {r'$lib': value, r'$sdkVersion': value},
+        );
+
+        final event = client.queue.peekUnlocked().single;
+        expectSdkProperties(event);
+        expect(event.customProperties, isEmpty);
+      }
+    });
+
+    test('pugSdkVersion is the pubspec version', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final version = RegExp(
+        r'^version:\s*(\S+)',
+        multiLine: true,
+      ).firstMatch(pubspec)?.group(1);
+      expect(pugSdkVersion, version);
+    });
   });
 
   test(
