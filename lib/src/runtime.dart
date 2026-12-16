@@ -31,6 +31,10 @@ final RegExp _eventKindPattern = RegExp(r'^[a-zA-Z0-9_.-]+$');
 // and no identity, so it drops every SDK event of this kind.
 const String _crawlerRequestKind = 'crawler_request';
 
+// The server's limit on an event's kind and distinct_id and on external_id, in
+// code points.
+const int _maxIdentifierLength = 255;
+
 class PugClient with WidgetsBindingObserver {
   PugClient({
     required this.projectId,
@@ -278,7 +282,15 @@ class PugClient with WidgetsBindingObserver {
       return false;
     }
     if (_eventKindPattern.hasMatch(kind)) {
-      return true;
+      if (kind.length <= _maxIdentifierLength) {
+        return true;
+      }
+      _options.logger.warn(
+        'Pug dropped event "${kind.substring(0, 32)}...": a kind may be at '
+        'most $_maxIdentifierLength characters, and this one is '
+        '${kind.length}.',
+      );
+      return false;
     }
     _options.logger.warn(
       kind.trim().isEmpty
@@ -304,6 +316,11 @@ class PugClient with WidgetsBindingObserver {
       throw ArgumentError(
         'externalId must not start with the reserved "$reserved" prefix, '
         'which the server uses for ids it derives itself',
+      );
+    }
+    if (externalId.runes.length > _maxIdentifierLength) {
+      throw ArgumentError(
+        'externalId must be at most $_maxIdentifierLength characters',
       );
     }
     if (!_consent.isGranted) {
