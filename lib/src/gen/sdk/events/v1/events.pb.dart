@@ -464,7 +464,8 @@ class Event extends $pb.GeneratedMessage {
   /// (event.identity_required_unless_cookieless); never client-settable to a
   /// 'cookieless-' or 'crawler-'-prefixed value
   /// (incoming_event.distinct_id_reserved_prefix and
-  /// incoming_event.distinct_id_reserved_crawler_prefix).
+  /// incoming_event.distinct_id_reserved_crawler_prefix), nor to one over 255
+  /// characters (incoming_event.distinct_id_max_len).
   @$pb.TagNumber(4)
   $core.String get distinctId => $_getSZ(3);
   @$pb.TagNumber(4)
@@ -475,6 +476,7 @@ class Event extends $pb.GeneratedMessage {
   void clearDistinctId() => $_clearField(4);
 
   /// Same character set as common.v1.EventFilter.kind (filters.proto); + requires non-empty at ingest.
+  /// At most 255 characters from a client (incoming_event.kind_max_len).
   @$pb.TagNumber(5)
   $core.String get kind => $_getSZ(4);
   @$pb.TagNumber(5)
