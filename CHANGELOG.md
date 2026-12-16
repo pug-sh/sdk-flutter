@@ -1,3 +1,9 @@
+## 0.3.1
+
+* An event kind or an external ID can be at most 255 characters, the server's
+  new limit. `Pug.track` drops an event with a longer kind, with a warning, and
+  `Pug.identify` logs and ignores a longer ID without sending it.
+
 ## 0.3.0
 
 * **Breaking:** on macOS, Windows and Linux, `$osVersion` is the version alone,
