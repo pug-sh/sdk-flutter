@@ -246,8 +246,8 @@ it in any build mode.
 
 ### Custom Events
 
-Custom events can use any event name made of letters, digits, `_`, `.` and `-`,
-and any supported property values. An event with another name, such as
+Custom events can use any event name of up to 255 letters, digits, `_`, `.` and
+`-`, and any supported property values. An event with another name, such as
 `Order Completed`, is dropped with a warning, as is `crawler_request`, which the
 server reserves for its crawler collectors, and so is a property whose key
 starts with `$`, which is reserved for auto-properties:
@@ -350,7 +350,7 @@ await Pug.identify(
 
 The first identify call includes the anonymous ID so the backend can merge anonymous activity into the identified profile. Later identify calls update traits without resending the anonymous ID.
 
-External IDs must not start with `cookieless-` or `crawler-`, which the server reserves for IDs it derives itself. `identify()` logs and ignores such an ID without sending it.
+External IDs must not start with `cookieless-` or `crawler-`, which the server reserves for IDs it derives itself, and can be at most 255 characters. `identify()` logs and ignores such an ID without sending it.
 
 ## Reset And Sessions
 

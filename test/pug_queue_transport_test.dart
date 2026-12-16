@@ -264,6 +264,36 @@ void main() {
     expect(logger.warnings, isNot(contains(contains('reserved'))));
   });
 
+  test('identify rejects an id over 255 characters without sending', () async {
+    final transport = FakeTransport();
+    final storage = MemoryPugStorage();
+    final client = testClient(transport: transport, storage: storage);
+
+    await expectLater(
+      client.identify('a' * 256),
+      throwsA(
+        isA<ArgumentError>().having(
+          (error) => error.message,
+          'message',
+          contains('at most 255 characters'),
+        ),
+      ),
+    );
+
+    expect(transport.identifies, isEmpty);
+    expect(storage.getString('__pug_project_external_id__'), isNull);
+  });
+
+  test('identify counts the 255 characters as code points', () async {
+    final transport = FakeTransport();
+    final client = testClient(transport: transport);
+
+    await client.identify('🌍' * 255);
+    await expectLater(client.identify('🌍' * 256), throwsArgumentError);
+
+    expect(transport.identifies.single.externalId, '🌍' * 255);
+  });
+
   for (final id in ['user-crawler-1', 'crawlerbot-7']) {
     test('identify accepts $id, which has no reserved prefix', () async {
       final transport = FakeTransport();

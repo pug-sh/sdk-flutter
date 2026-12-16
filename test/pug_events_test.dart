@@ -234,6 +234,20 @@ void main() {
     ]);
   });
 
+  test('a kind over 255 characters is dropped and logged', () {
+    final logger = CapturingLogger();
+    final client = testClient(logger: logger);
+
+    client.track('a' * 255);
+    client.track('b' * 256);
+
+    expect(client.queue.peekUnlocked().single.kind, 'a' * 255);
+    expect(logger.warnings, [
+      'Pug dropped event "${'b' * 32}...": a kind may be at most 255 '
+          'characters, and this one is 256.',
+    ]);
+  });
+
   test('a crawler_request event is dropped and logged', () {
     final logger = CapturingLogger();
     final client = testClient(logger: logger);
