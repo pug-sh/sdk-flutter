@@ -343,9 +343,8 @@ class InvalidIdentify extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearIndex() => $_clearField(1);
 
-  /// The rules it broke, e.g. "external_id: external_id must not start with the
-  /// reserved 'cookieless-' prefix". At most 10, then one more entry that counts
-  /// the rest, e.g. "and 3 more".
+  /// The first rule it broke, e.g. "external_id: external_id must not start with
+  /// the reserved 'cookieless-' prefix".
   @$pb.TagNumber(2)
   $pb.PbList<$core.String> get violations => $_getList(1);
 }
