@@ -225,8 +225,7 @@ class InvalidEvent extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearIndex() => $_clearField(1);
 
-  /// The rules it broke, e.g. "event.kind: does not match regex pattern `^[a-zA-Z0-9_.-]+$`".
-  /// At most 10, then one more entry that counts the rest, e.g. "and 3 more".
+  /// The first rule it broke, e.g. "event.kind: does not match regex pattern `^[a-zA-Z0-9_.-]+$`".
   @$pb.TagNumber(2)
   $pb.PbList<$core.String> get violations => $_getList(1);
 }
