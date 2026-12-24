@@ -62,7 +62,7 @@ Re-enabling is: restore the two barrel exports, the two `PugOptions` fields, the
 - `EventDispatcher` (`lib/src/dispatcher.dart`): queue, transport, flush timer, and the permanent-vs-transient failure policy. Flushes are serialized through a chained future rather than dropped while one is in flight, so `flushAll()` (and so `destroy()`) waits for a batch it did not start; `pending` counts locked events too, so the "discarded N undelivered" warning cannot miss an in-flight batch. Every post-`await` `commit`/`rollback`/`push` is guarded on `_disposed`, or it would re-persist the batch into a queue key `destroy()` has already purged.
 - `PugIdentity` (`lib/src/identity.dart`): device, session, and profile state.
 - `CampaignTracker` (`lib/src/campaign_tracker.dart`): app/deep-link capture and replay (constructed but not started; see below).
-- `NavigationTracker` (`lib/src/navigation.dart`): route state and the platform-specific navigation event kind.
+- `NavigationTracker` (`lib/src/navigation.dart`): route state and the platform-specific navigation event kind. It redacts each route as it stores it (see `### Route Redaction`).
 - `AppLifecycleTracker` (`lib/src/lifecycle.dart`): the foreground/background state machine behind `app_open`/`app_close`. Its `capture` callback returns whether the event was really captured, and the foreground flag only advances when it was: a consent-denied `app_open` must not leave an unpaired `app_close` behind once consent is granted. Only `hidden`/`paused`/`detached` emit `app_close`; `inactive` is a transient loss of input focus with the app still visible (incoming call, app switcher, control-centre swipe), so it emits none. It *does* still flush, and so does any state Flutter adds later: the desktop embedders send only `resumed`/`inactive`/`hidden` (never `paused`/`detached`, and `hidden` only on minimize/occlusion), so on macOS/Windows/Linux `inactive` can be the last state before the process exits, and skipping the flush there would strand the queue. `handleStateChange` is deliberately an if/else rather than a `switch`: an exhaustive switch over `AppLifecycleState` becomes a *compile error* (`non_exhaustive_switch_statement`) inside this package the next time Flutter adds a member, which host apps cannot patch.
 - `InstallTracker` (`lib/src/install_tracker.dart`): the `app_install`/`app_update` check, run once per `start()`.
 - `PushManager` (`lib/src/push_manager.dart`): device token subscribe/unsubscribe.
@@ -171,6 +171,14 @@ Tests should prefer `PugStaticAutoPropertyProvider` to avoid platform plugin dep
 
 Tests for campaign capture must inject a fake `PugLinkProvider`; there is no default provider to fall back on.
 
+### Route Redaction
+
+`NavigationTracker` passes each reported route through `redactUrl` (`lib/src/url_redaction.dart`) before storing it, so `$url`, `$referrer` and `screenName` all carry the redacted name. The repeat check compares names as reported, because two routes that differ only in a token are still two screens.
+
+`redactUrl` scans the string for param names instead of parsing a URL. `WidgetsApp.didPushRouteInformation` percent-decodes a deep link before naming the route after it, so a URL inside another param's value arrives unescaped, and a parser reads `/login?next=/invite?token=x` as one param, `next`. The same decoding means an `&` or `#` that was escaped inside a sensitive value ends it early, and what follows is sent. sdk-web v0.1.13 does parse, and matches exact names plus a `_token` suffix, so it sends that token, Firebase's `oobCode` and Supabase's `token_hash`. The wider rules here are deliberate.
+
+`PugOptions.redactUrlParams` is sdk-web's option of that name. Dart has no `string[] | false`, so it takes a `UrlRedaction`: `defaults()`, `only([...])` or `none()`. As in sdk-web, an empty list logs a warning and keeps the built-in one, since it would otherwise turn redaction off without saying so.
+
 ### Events
 
 `Event` and `PropertyValue` are SDK-internal Dart models converted to generated protobuf messages by `PugProtoCodec`.
@@ -245,6 +253,7 @@ Implemented parity:
 - Session expiry, rotation, reset, and profile distinct ID behavior.
 - `identify()` first-call anonymous merge behavior and device ID linking.
 - Tracking consent gate (opt in/out, optional persistence) over track/identify/auto-capture.
+- Sensitive query and fragment params redacted from `$url`/`$referrer`, with the `redactUrlParams` option.
 - Well-known event names, typed track methods, and type-based property mapping.
 - Provider-neutral push registration model.
 - Notification received/clicked/dismissed helpers.
