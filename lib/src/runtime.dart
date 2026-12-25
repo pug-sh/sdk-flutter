@@ -106,6 +106,7 @@ class PugClient with WidgetsBindingObserver {
     );
     _navigation = NavigationTracker(
       autoPageViews: _options.autoPageViews,
+      redaction: _options.redactUrlParams,
       logger: _options.logger,
       capture: (kind, props) => track(kind, props: props),
     );

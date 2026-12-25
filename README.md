@@ -14,6 +14,7 @@ Requires Dart `>=3.7.0 <4.0.0` and Flutter `>=3.29.0`. The generated protobuf co
 - Batched protobuf transport with `x-api-key` authentication.
 - `identify()` profile merge semantics with first-call anonymous ID linking.
 - Tracking consent gate with opt in/out and optional persistence.
+- Tokens, emails and other sensitive params redacted from route names.
 - Injectable storage, transport, clock, ID generator, and logger for tests.
 - Any `package:http` client, such as `cupertino_http` or `cronet_http`, in place of `dart:io`'s `HttpClient`.
 - Well-known event constants for the shared event catalog.
@@ -120,7 +121,7 @@ MaterialApp(
 )
 ```
 
-After a route change, every event carries `$url` (the current route) and `$referrer` (the previous route) as auto-properties (matching the web SDK), so route context is not limited to navigation events. Route state updates whenever the observer reports a change, even if `autoPageViews` is disabled.
+After a route change, every event carries `$url` (the current route) and `$referrer` (the previous route) as auto-properties (matching the web SDK), so route context is not limited to navigation events. Route state updates whenever the observer reports a change, even if `autoPageViews` is disabled. Sensitive params in a route name are redacted first; see [Route Redaction](#route-redaction).
 
 Campaign capture from app links and deep links is implemented in the SDK but is
 not available yet: the backend does not accept campaign data, so nothing is
@@ -147,7 +148,7 @@ with `$` to keep them distinct from your properties:
 | `$appName`, `$appPackage`, `$appVersion`, `$appBuild` | Host app identity, where available. |
 | `$deviceManufacturer`, `$deviceModel` | Device identity, where available. |
 | `$networkType` | `wifi`, `mobile`, `ethernet`, `vpn`, `bluetooth`, `other`, `none`, or `unknown`. |
-| `$url`, `$referrer` | Current and previous route, once `PugRouteObserver` reports a change. |
+| `$url`, `$referrer` | Current and previous route, once `PugRouteObserver` reports a change, with [sensitive params redacted](#route-redaction). |
 
 `$platform` is a contract shared across the Pug SDKs rather than a Flutter
 detail: the values are lowercase so that a breakdown by platform reconciles
@@ -215,6 +216,55 @@ restart. Consent is independent of `dryRun`, which suppresses delivery without
 changing consent. Consent activity (denied drops and persistence failures) is
 logged only through the configured `PugLogger`; the default `NoopPugLogger` is
 silent.
+
+## Route Redaction
+
+A route opened from a deep link can carry a password reset token or an email
+address in its name. Before the name is sent as `$url`, `$referrer` or
+`screenName`, the values of its sensitive query and fragment params are replaced
+with `redacted`:
+
+```text
+before: /reset?token=s3cr3t&plan=pro
+after:  /reset?token=redacted&plan=pro
+```
+
+Param names are compared without their case, punctuation and digits:
+
+| Matches | Names | So it covers |
+| --- | --- | --- |
+| Anywhere in a name | `password`, `passwd`, `secret` | `user[password]`, `password_confirmation`, `client_secret`, but not `passwordless` or `secretary` |
+| At the end of a name | `api_key`, `email`, `email_address`, `jwt`, `otp`, `otp_code`, `phone`, `phone_number`, `pwd`, `sig`, `signature`, `ssn`, `token`, `token_hash`, `token_hint` | `access_token`, `resetToken`, `user[email]`, but not `token_type`, `microphone` or `issn` |
+| Only a whole name | `auth`, `authorization`, `code`, `oobCode` | `code`, but not `promo_code` |
+
+This includes a param of a URL inside the path or another param's value, as in
+`/login?next=/invite?token=s3cr3t`. A redacted value runs to the next `&` or to
+the fragment, so `/reset?token=s3cr3t;lang=en` loses its `lang` too. The rest of
+the route name is sent as it was.
+
+Use `redactUrlParams` to redact a different list, matched by exact name in any
+case, or to turn redaction off. `only` replaces the whole built-in list, so the
+first example sends `access_token` and `email` as they are. A list with no names
+in it is ignored, with a warning, and the built-in one is used:
+
+```dart
+PugOptions(
+  apiKey: 'pug_api_key',
+  redactUrlParams: UrlRedaction.only(['token', 'orderId']),
+);
+
+PugOptions(
+  apiKey: 'pug_api_key',
+  redactUrlParams: UrlRedaction.none(),
+);
+```
+
+This is a floor, not full masking. It can't tell a secret in a path, such as
+`/reset/s3cr3t`, or under a name that isn't listed. An `&` or `#` inside a
+redacted value can also end it early, so that the rest of it is sent, because
+Flutter decodes a deep link before naming the route. Where that matters, give
+the route a name of its own, such as `RouteSettings(name: '/reset')`. Properties
+you pass to `Pug.track` yourself are never redacted.
 
 ## Track Events
 
