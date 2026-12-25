@@ -233,15 +233,19 @@ Param names are compared without their case, punctuation and digits:
 
 | Matches | Names | So it covers |
 | --- | --- | --- |
-| Anywhere in a name | `password`, `passwd`, `secret` | `user[password]`, `password_confirmation`, `client_secret` |
-| At the end of a name | `api_key`, `email`, `email_address`, `jwt`, `otp`, `otp_code`, `phone`, `phone_number`, `pwd`, `sig`, `signature`, `ssn`, `token`, `token_hash` | `access_token`, `resetToken`, `user[email]`, but not `token_type` |
+| Anywhere in a name | `password`, `passwd`, `secret` | `user[password]`, `password_confirmation`, `client_secret`, but not `passwordless` or `secretary` |
+| At the end of a name | `api_key`, `email`, `email_address`, `jwt`, `otp`, `otp_code`, `phone`, `phone_number`, `pwd`, `sig`, `signature`, `ssn`, `token`, `token_hash`, `token_hint` | `access_token`, `resetToken`, `user[email]`, but not `token_type`, `microphone` or `issn` |
 | Only a whole name | `auth`, `authorization`, `code`, `oobCode` | `code`, but not `promo_code` |
 
-This includes a param inside another one's value, as in
-`/login?next=/invite?token=s3cr3t`. The rest of the route name is sent as it was.
+This includes a param of a URL inside the path or another param's value, as in
+`/login?next=/invite?token=s3cr3t`. A redacted value runs to the next `&` or to
+the fragment, so `/reset?token=s3cr3t;lang=en` loses its `lang` too. The rest of
+the route name is sent as it was.
 
 Use `redactUrlParams` to redact a different list, matched by exact name in any
-case, or to turn redaction off:
+case, or to turn redaction off. `only` replaces the whole built-in list, so the
+first example sends `access_token` and `email` as they are. A list with no names
+in it is ignored, with a warning, and the built-in one is used:
 
 ```dart
 PugOptions(
@@ -256,11 +260,11 @@ PugOptions(
 ```
 
 This is a floor, not full masking. It can't tell a secret in a path, such as
-`/reset/s3cr3t`, or under a name that isn't listed, and a `&` or `#` inside a
-redacted value can end it early, because Flutter decodes a deep link before
-naming the route. Where that matters, give the route a name of its own, such as
-`RouteSettings(name: '/reset')`. Properties you pass to `Pug.track` yourself are
-never redacted.
+`/reset/s3cr3t`, or under a name that isn't listed. An `&` or `#` inside a
+redacted value can also end it early, so that the rest of it is sent, because
+Flutter decodes a deep link before naming the route. Where that matters, give
+the route a name of its own, such as `RouteSettings(name: '/reset')`. Properties
+you pass to `Pug.track` yourself are never redacted.
 
 ## Track Events
 

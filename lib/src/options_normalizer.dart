@@ -20,7 +20,7 @@ PugOptions normalizePugOptions(PugOptions options) {
     autoTrack: options.autoTrack,
     autoPageViews: options.autoPageViews,
     autoInstallEvents: options.autoInstallEvents,
-    redactUrlParams: _normalizeRedaction(options.redactUrlParams, logger),
+    redactUrlParams: normalizeUrlRedaction(options.redactUrlParams, logger),
     dryRun: options.dryRun,
     trackingConsent: options.trackingConsent,
     logger: logger,
@@ -29,17 +29,4 @@ PugOptions normalizePugOptions(PugOptions options) {
     httpClient: options.httpClient,
     autoPropertyProvider: options.autoPropertyProvider,
   );
-}
-
-// An empty list matches nothing, so it would turn redaction off without saying
-// so, and a filter that came up empty is enough to pass one.
-UrlRedaction _normalizeRedaction(UrlRedaction redaction, PugLogger logger) {
-  if (redaction.params?.isEmpty ?? false) {
-    logger.warn(
-      'Pug ignores an empty UrlRedaction.only() and redacts the built-in list. '
-      'Use UrlRedaction.none() to turn redaction off.',
-    );
-    return const UrlRedaction.defaults();
-  }
-  return redaction;
 }

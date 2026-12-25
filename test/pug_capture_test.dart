@@ -294,7 +294,7 @@ void main() {
       ),
     );
     // The embedder's own message, so that the route gets the name Flutter
-    // gives it: the link's query, percent-decoded.
+    // gives it: the link's path and query, percent-decoded.
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       SystemChannels.navigation.name,
       SystemChannels.navigation.codec.encodeMethodCall(
@@ -311,8 +311,9 @@ void main() {
     unawaited(navigatorKey.currentState!.pushNamed('/home'));
     await tester.pumpAndSettle();
 
-    // Destroyed before the checks: one that failed would leave the flush timer
-    // running, and the run would hang instead of reporting it.
+    // Destroyed before the checks: after a failed one, only the tear-down would
+    // destroy the client, and there it waits forever on a future from the
+    // test's fake-async zone.
     final events = client.queue.peekUnlocked();
     await client.destroy();
 

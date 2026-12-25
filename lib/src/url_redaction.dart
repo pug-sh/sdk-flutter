@@ -1,34 +1,73 @@
 import 'dart:convert';
 
+import 'contracts.dart';
+
 /// Which query and fragment params of a route name have their values replaced
 /// with `redacted` in `$url`, `$referrer` and `screenName`.
 ///
-/// Mirrors the web SDK's `redactUrlParams` option.
-class UrlRedaction {
+/// The counterpart of the web SDK's `redactUrlParams` option.
+final class UrlRedaction {
   /// The built-in list: credentials and direct identifiers, such as `token`,
-  /// `code`, `email` and `password`, however they are spelled. The README has
-  /// the whole list.
-  const UrlRedaction.defaults() : params = null, enabled = true;
+  /// `code`, `email` and `password`, in any case and with any separators. Some
+  /// match only as a whole name; the README has the whole list.
+  const UrlRedaction.defaults() : _params = null, _enabled = true;
 
-  /// [params] instead of the built-in list, matched by exact name in any case.
-  const UrlRedaction.only(List<String> this.params) : enabled = true;
+  /// [params] instead of the whole built-in list, matched by exact name in any
+  /// case: `only(['token'])` sends `access_token` and `email` as they are.
+  ///
+  /// Names are given decoded, `user[email]` rather than `user%5Bemail%5D`. A
+  /// list with no names in it is ignored, and the built-in one is used.
+  const UrlRedaction.only(List<String> params)
+    : _params = params,
+      _enabled = true;
 
   /// No params: route names are sent as they are.
-  const UrlRedaction.none() : params = null, enabled = false;
+  const UrlRedaction.none() : _params = null, _enabled = false;
 
-  /// Null for the built-in list.
-  final List<String>? params;
-  final bool enabled;
+  final List<String>? _params;
+  final bool _enabled;
+}
+
+/// Copies the list, so that changing it later has no effect, and falls back to
+/// the built-in one if it names nothing: matching nothing would turn redaction
+/// off without saying so, and a filter that came up empty is enough to do that.
+UrlRedaction normalizeUrlRedaction(UrlRedaction redaction, PugLogger logger) {
+  final params = redaction._params;
+  if (params == null) {
+    return redaction;
+  }
+  try {
+    final names = [
+      for (final param in params)
+        if (param.trim() case final name when name.isNotEmpty) name,
+    ];
+    if (names.isNotEmpty) {
+      return UrlRedaction.only(names);
+    }
+    logger.warn(
+      'Pug ignores an empty UrlRedaction.only() and redacts the built-in list. '
+      'Use UrlRedaction.none() to turn redaction off.',
+    );
+  } catch (_) {
+    // A list from List.cast throws when an element of another type is read.
+    logger.warn(
+      'Pug ignores a UrlRedaction.only() that holds anything but strings and '
+      'redacts the built-in list.',
+    );
+  }
+  return const UrlRedaction.defaults();
 }
 
 const String _redacted = 'redacted';
 
-// Tested on a name's letters alone, so resetToken, reset-token and user[token]
-// are one spelling. `[^i]ssn` is there to pass over `issn`.
+// Tested on a name's letters alone, so resetToken and reset-token are one
+// spelling. passwordless, secretary and microphone are passed over, without
+// lookbehind, which Safari before 16.4 can't compile.
 final RegExp _sensitiveName = RegExp(
-  r'passw(?:or)?d|secret|'
-  r'(?:token(?:hash)?|pwd|otp(?:code)?|jwt|apikey|sig(?:nature)?|'
-  r'email(?:address)?|phone(?:number)?|(?:^|[^i])ssn)$',
+  r'passw(?:or)?d(?!less)|secret(?!ar[iy])|'
+  r'(?:token(?:hash|hint)?|pwd|otp(?:code)?|jwt|apikey|sig(?:nature)?|'
+  r'email(?:address)?|ssn)$|'
+  r'^(?!.*microphone$).*phone(?:number)?$',
 );
 
 // Only as the whole name: promo_code and require_auth hold no credential.
@@ -36,11 +75,16 @@ final RegExp _sensitiveWholeName = RegExp(
   r'^(?:auth(?:orization)?|(?:oob)?code)$',
 );
 
-final RegExp _queryOrFragment = RegExp(r'\?[^#]*|#[\s\S]*');
+// The first alternative is the query of a URL encoded into the path. It stops at
+// the route's own query, so that a value redacted in it doesn't take that along.
+final RegExp _queryOrFragment = RegExp(
+  r'%(?:25)*(?:3f|23)[^?#]*|\?[^#]*|#[\s\S]*',
+  caseSensitive: false,
+);
 
 // Everything a param can start after. Group 1 is an `&` and group 2 an `=`. A
-// URL inside another param's value has them percent-encoded, once for each URL
-// it is inside: %3D, then %253D.
+// URL inside the path or another param's value can still have them
+// percent-encoded, once for each URL it is inside: %3D, then %253D.
 final RegExp _delimiter = RegExp(
   '(&|%(?:25)*26)|(=|%(?:25)*3d)|[?#;/]|%(?:25)*(?:3f|23|3b|2f)',
   caseSensitive: false,
@@ -50,15 +94,18 @@ final RegExp _encodedPercent = RegExp('%(?:25)+');
 final RegExp _escapes = RegExp('(?:%[0-9a-f]{2})+', caseSensitive: false);
 final RegExp _notLetter = RegExp('[^a-z]');
 
+// A journal's number. Looked for before the case goes, because apiSsn is not one.
+final RegExp _issn = RegExp('[iI]ssn|ISSN');
+
 /// Redacts the params in the query and fragment of [url] and leaves every other
 /// character as it was. Never throws.
 ///
 /// It scans the string instead of parsing a [Uri] because Flutter
-/// percent-decodes a deep link before naming a route after it. By then a URL
-/// inside another param's value is no longer escaped, and to a parser
-/// `/login?next=/invite?token=x` has one param, `next`.
+/// percent-decodes a deep link that reaches a running app before naming a route
+/// after it. By then a URL inside another param's value may no longer be
+/// escaped, and to a parser `/login?next=/invite?token=x` has one param, `next`.
 String redactUrl(String url, UrlRedaction redaction) {
-  if (!redaction.enabled) {
+  if (!redaction._enabled) {
     return url;
   }
   return url.replaceAllMapped(
@@ -67,8 +114,8 @@ String redactUrl(String url, UrlRedaction redaction) {
   );
 }
 
-/// A redacted value ends at the next `&` only, because a token can hold any
-/// other delimiter, and an `&` encoded more often than the param's own `=` is
+/// Within [part], a redacted value ends only at an `&`, because a token can hold
+/// any other delimiter. An `&` encoded more often than the param's own `=` is
 /// part of the value.
 String _redactParams(String part, UrlRedaction redaction) {
   final out = StringBuffer();
@@ -108,12 +155,16 @@ String _redactParams(String part, UrlRedaction redaction) {
 }
 
 bool _isSensitive(String encodedName, UrlRedaction redaction) {
-  final name = _decode(encodedName).toLowerCase();
-  final params = redaction.params;
+  final name = _decode(encodedName);
+  final lowerCase = name.toLowerCase();
+  final params = redaction._params;
   if (params != null) {
-    return params.any((param) => param.toLowerCase() == name);
+    return params.any((param) => param.toLowerCase() == lowerCase);
   }
-  final letters = name.replaceAll(_notLetter, '');
+  final letters = name
+      .replaceAll(_issn, 'i')
+      .toLowerCase()
+      .replaceAll(_notLetter, '');
   return _sensitiveName.hasMatch(letters) ||
       _sensitiveWholeName.hasMatch(letters);
 }
