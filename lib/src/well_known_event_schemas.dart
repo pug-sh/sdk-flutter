@@ -12,6 +12,14 @@ const _boolField = WellKnownPropertyField(WellKnownPropertyType.bool);
 const _durationField = WellKnownPropertyField(WellKnownPropertyType.duration);
 
 const wellKnownEventSchemas = <String, WellKnownEventSchema>{
+  'ad_impression': WellKnownEventSchema({
+    'amount': _doubleField,
+    'currency': _stringField,
+    'source': _stringField,
+    'format': _stringField,
+    'unit': _stringField,
+    'placement': _stringField,
+  }),
   'add_to_cart': WellKnownEventSchema({
     'productId': _stringField,
     'price': _doubleField,
