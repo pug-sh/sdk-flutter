@@ -50,6 +50,8 @@ void main() {
             '/login?next=%2Fcb%3Fcode%3Dredacted&lang=en',
         '/login?next=%2Fcb%23code%3Ds3cr3t':
             '/login?next=%2Fcb%23code%3Dredacted',
+        '/login?next=%2Fcb%3Fstate%3Dcode%3Ds3cr3t':
+            '/login?next=%2Fcb%3Fstate%3Dcode%3Dredacted',
         '/login?next=%2Fa%3Fb%3D%252Fc%253Fcode%253Ds3cr3t%2526d%253D1%26e%3D2':
             '/login?next=%2Fa%3Fb%3D%252Fc%253Fcode%253Dredacted%2526d%253D1%26e%3D2',
         '/login?next=%2Fa%3Fuser%255Bemail%255D%3Ds3cr3t':
@@ -57,11 +59,21 @@ void main() {
         '/login?next=%2fa%3fuser%255bemail%255d%3ds3cr3t%26plan%3dpro':
             '/login?next=%2fa%3fuser%255bemail%255d%3dredacted%26plan%3dpro',
       },
+      'reads a name that holds a delimiter': {
+        '/cb?api%2Fkey=s3cr3t&page=2': '/cb?api%2Fkey=redacted&page=2',
+        // As Flutter hands that link to a running app.
+        '/cb?api/key=s3cr3t&page=2': '/cb?api/key=redacted&page=2',
+        '/cb?page=2&password;hint=s3cr3t': '/cb?page=2&password;hint=redacted',
+        '/cb#api/key=s3cr3t': '/cb#api/key=redacted',
+        '/login?next=%2Fcb%3Fapi%252Fkey%3Ds3cr3t&lang=en':
+            '/login?next=%2Fcb%3Fapi%252Fkey%3Dredacted&lang=en',
+      },
       'redacts params of a badly joined link': {
         '/reset?lang=en?code=s3cr3t': '/reset?lang=en?code=redacted',
         '/reset?id=7&amp;code=s3cr3t&amp;page=2':
             '/reset?id=7&amp;code=redacted&amp;page=2',
         '/reset?lang=en;code=s3cr3t': '/reset?lang=en;code=redacted',
+        '/cb?state=code=s3cr3t': '/cb?state=code=redacted',
         '/#/welcome?lang=en#code=s3cr3t&expires_in=3600':
             '/#/welcome?lang=en#code=redacted&expires_in=3600',
       },
@@ -82,6 +94,13 @@ void main() {
             '/search?q=a%20b+c&flag&bad=%E0%A4%A&empty=#top',
         '/search?%E0%A4=x': '/search?%E0%A4=x',
         '/files/50%25%3Fdraft%3D1': '/files/50%25%3Fdraft%3D1',
+        // The sensitive word is in a route or a value, not in the name.
+        '/#/reset-password;step=2': '/#/reset-password;step=2',
+        '/login?next=/reset-password/step=2':
+            '/login?next=/reset-password/step=2',
+        '/?grant=password;lang=en': '/?grant=password;lang=en',
+        '/?next=%2Fa%3Fgrant%3Dpassword;lang=en':
+            '/?next=%2Fa%3Fgrant%3Dpassword;lang=en',
       },
     };
     for (final MapEntry(key: name, value: urls) in cases.entries) {
@@ -115,6 +134,9 @@ void main() {
         'user[ssn]',
         'api_ssn',
         'apiSsn',
+        'apissn',
+        'APISSN',
+        'secretIssn',
         'otp',
         'otpCode',
         'jwt',
@@ -146,6 +168,9 @@ void main() {
         'secretariat',
         'microphone',
         'issn',
+        'issn[0]',
+        'eissn',
+        'PISSN',
         'e-issn',
         'journalIssn',
         'printISSN',
@@ -158,17 +183,70 @@ void main() {
   });
 
   test('a replacement list matches by exact name, in any case', () {
-    const redaction = UrlRedaction.only(['orderId', 'Order ID', 'größe']);
+    const redaction = UrlRedaction.only(['orderId', 'user%5Bid%5D', 'größe']);
 
     expect(
       redact(
-        '/?ORDERID=1&Order+ID=2&next=/a?orderId=3&gr%C3%B6%C3%9Fe=4'
+        '/?ORDERID=1&user[id]=2&next=/a?orderId=3&gr%C3%B6%C3%9Fe=4'
         '&myOrderId=5&order_id=6&token=7',
         redaction,
       ),
-      '/?ORDERID=redacted&Order+ID=redacted&next=/a?orderId=redacted'
+      '/?ORDERID=redacted&user[id]=redacted&next=/a?orderId=redacted'
       '&gr%C3%B6%C3%9Fe=redacted&myOrderId=5&order_id=6&token=7',
     );
+  });
+
+  test('a listed name with a space or a plus matches either', () {
+    for (final name in ['Order ID', 'Order+ID']) {
+      expect(
+        redact(
+          '/?Order+ID=1&Order%20ID=2&Order%2BID=3'
+          '&next=%2Fcb%3FOrder%2BID%3D4%26Order%252BID%3D5',
+          UrlRedaction.only([name]),
+        ),
+        '/?Order+ID=redacted&Order%20ID=redacted&Order%2BID=redacted'
+        '&next=%2Fcb%3FOrder%2BID%3Dredacted%26Order%252BID%3Dredacted',
+      );
+    }
+  });
+
+  test('a listed name can hold a delimiter', () {
+    const redaction = UrlRedaction.only([
+      'user/id',
+      'Order #',
+      'R&D',
+      'Over 18?',
+      'a=b',
+      '%74oken',
+    ]);
+    const urls = {
+      '/?user%2Fid=7&page=2': '/?user%2Fid=redacted&page=2',
+      '/?user/id=7&page=2': '/?user/id=redacted&page=2',
+      '/#user/id=7': '/#user/id=redacted',
+      '/#a=1?user/id=7': '/#a=1?user/id=redacted',
+      '/#/user/id=7': '/#/user/id=redacted',
+      '/?a=1;user/id=7': '/?a=1;user/id=redacted',
+      '/?state=user/id=7': '/?state=user/id=redacted',
+      '/login?next=/cb?user/id=7&lang=en':
+          '/login?next=/cb?user/id=redacted&lang=en',
+      '/login?next=%2Fcb%3Fuser%252Fid%3D7&lang=en':
+          '/login?next=%2Fcb%3Fuser%252Fid%3Dredacted&lang=en',
+      '/?Order+%23=7': '/?Order+%23=redacted',
+      '/?R%26D=7': '/?R%26D=redacted',
+      '/?R&D=7': '/?R&D=redacted',
+      '/?Over+18?=7': '/?Over+18?=redacted',
+      '/?a%3Db=7': '/?a%3Db=redacted',
+      '/?%2574oken=7': '/?%2574oken=redacted',
+      '/?myuser/id=7&user_id=8': '/?myuser/id=7&user_id=8',
+    };
+
+    expect({for (final url in urls.keys) url: redact(url, redaction)}, urls);
+  });
+
+  test('reads a long nested link without stalling', () {
+    final watch = Stopwatch()..start();
+    redact('/login?next=%2Fa%3F${'x%3D1%26' * 4000}');
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
   });
 
   test('none sends the route as it was', () {

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'contracts.dart';
 
@@ -15,8 +16,9 @@ final class UrlRedaction {
   /// [params] instead of the whole built-in list, matched by exact name in any
   /// case: `only(['token'])` sends `access_token` and `email` as they are.
   ///
-  /// Names are given decoded, `user[email]` rather than `user%5Bemail%5D`. A
-  /// list with no names in it is ignored, and the built-in one is used.
+  /// A name that holds an `=` or a `#` can be missed, because Flutter decodes a
+  /// deep link before naming a route after it. A list with no names in it is
+  /// ignored, and the built-in one is used.
   const UrlRedaction.only(List<String> params)
     : _params = params,
       _enabled = true;
@@ -66,7 +68,7 @@ const String _redacted = 'redacted';
 final RegExp _sensitiveName = RegExp(
   r'passw(?:or)?d(?!less)|secret(?!ar[iy])|'
   r'(?:token(?:hash|hint)?|pwd|otp(?:code)?|jwt|apikey|sig(?:nature)?|'
-  r'email(?:address)?|ssn)$|'
+  r'email(?:address)?)$|'
   r'^(?!.*microphone$).*phone(?:number)?$',
 );
 
@@ -82,6 +84,11 @@ final RegExp _queryOrFragment = RegExp(
   caseSensitive: false,
 );
 
+// The end of the text before a param's `=`. Its name can hold a `/` or `;`, as
+// api%2Fkey does, but in a route or after a `;` only the last part is the name.
+final RegExp _fullName = RegExp(r'[?&#](?!/)[^?&#=]*$');
+final RegExp _lastPart = RegExp(r'[?&#;/=][^?&#;/=]*$');
+
 // Everything a param can start after. Group 1 is an `&` and group 2 an `=`. A
 // URL inside the path or another param's value can still have them
 // percent-encoded, once for each URL it is inside: %3D, then %253D.
@@ -94,8 +101,11 @@ final RegExp _encodedPercent = RegExp('%(?:25)+');
 final RegExp _escapes = RegExp('(?:%[0-9a-f]{2})+', caseSensitive: false);
 final RegExp _notLetter = RegExp('[^a-z]');
 
-// A journal's number. Looked for before the case goes, because apiSsn is not one.
-final RegExp _issn = RegExp('[iI]ssn|ISSN');
+// A journal's number ends in ssn too. Only as a word of its own, because an
+// apissn is an api_ssn.
+final RegExp _issn = RegExp(
+  r'(?:[^a-zA-Z]|[a-z](?=[A-Z]))[eEpP]?(?:[iI]ssn|ISSN)[^a-zA-Z]*$',
+);
 
 /// Redacts the params in the query and fragment of [url] and leaves every other
 /// character as it was. Never throws.
@@ -108,21 +118,27 @@ String redactUrl(String url, UrlRedaction redaction) {
   if (!redaction._enabled) {
     return url;
   }
+  final names = redaction._params?.map(
+    (param) => RegExp.escape(_decode(param).toLowerCase()),
+  );
+  final listed =
+      names == null ? null : RegExp('[?&#;/=](?:${names.join('|')})\$');
   return url.replaceAllMapped(
     _queryOrFragment,
-    (match) => _redactParams(match[0]!, redaction),
+    (match) => _redactParams(match[0]!, listed),
   );
 }
 
 /// Within [part], a redacted value ends only at an `&`, because a token can hold
 /// any other delimiter. An `&` encoded more often than the param's own `=` is
 /// part of the value.
-String _redactParams(String part, UrlRedaction redaction) {
+String _redactParams(String part, RegExp? listed) {
   final out = StringBuffer();
   // How often the `=` before the value being dropped is encoded, or null
   // between values.
   int? dropping;
   var start = 0;
+  var lastEquals = 0;
   for (final match in _delimiter.allMatches(part)) {
     final text = part.substring(start, match.start);
     final delimiter = match[0]!;
@@ -139,13 +155,21 @@ String _redactParams(String part, UrlRedaction redaction) {
     }
     // Looked for inside a dropped value too: one that is encoded less often
     // ends later.
-    if (match[2] != null &&
-        (dropping == null || depth < dropping) &&
-        _isSensitive(text, redaction)) {
-      if (dropping == null) {
-        out.write(_redacted);
+    if (match[2] != null) {
+      // Back past an encoded `=`, because a listed name can hold one. Not for
+      // the params of a nested link, or a long one would take seconds to read.
+      final from =
+          depth == 0
+              ? max(0, part.lastIndexOf('=', match.start - 1))
+              : lastEquals;
+      if ((dropping == null || depth < dropping) &&
+          _isSensitive(part.substring(from, match.start), listed)) {
+        if (dropping == null) {
+          out.write(_redacted);
+        }
+        dropping = depth;
       }
-      dropping = depth;
+      lastEquals = match.start;
     }
   }
   if (dropping == null) {
@@ -154,24 +178,24 @@ String _redactParams(String part, UrlRedaction redaction) {
   return out.toString();
 }
 
-bool _isSensitive(String encodedName, UrlRedaction redaction) {
-  final name = _decode(encodedName);
-  final lowerCase = name.toLowerCase();
-  final params = redaction._params;
-  if (params != null) {
-    return params.any((param) => param.toLowerCase() == lowerCase);
+/// Whether [text], everything since the last `=`, ends in a name to redact.
+bool _isSensitive(String text, RegExp? listed) {
+  final decoded = _decode(text);
+  if (listed != null) {
+    return listed.hasMatch(decoded.toLowerCase());
   }
-  final letters = name
-      .replaceAll(_issn, 'i')
-      .toLowerCase()
-      .replaceAll(_notLetter, '');
-  return _sensitiveName.hasMatch(letters) ||
-      _sensitiveWholeName.hasMatch(letters);
+  return [_fullName, _lastPart].any((pattern) {
+    final name = pattern.stringMatch(decoded) ?? '';
+    final letters = name.toLowerCase().replaceAll(_notLetter, '');
+    return _sensitiveName.hasMatch(letters) ||
+        _sensitiveWholeName.hasMatch(letters) ||
+        letters.endsWith('ssn') && !_issn.hasMatch(name);
+  });
 }
 
-// Not Uri.decodeQueryComponent, which throws on a malformed escape.
+// Not Uri.decodeQueryComponent, which throws on a malformed escape. A `+` and a
+// space are one character here: Flutter leaves a `+` for both in a deep link.
 String _decode(String name) => name
-    .replaceAll('+', ' ')
     .replaceAll(_encodedPercent, '%')
     .replaceAllMapped(
       _escapes,
@@ -179,4 +203,5 @@ String _decode(String name) => name
         for (final byte in match[0]!.split('%').skip(1))
           int.parse(byte, radix: 16),
       ], allowMalformed: true),
-    );
+    )
+    .replaceAll('+', ' ');

@@ -264,7 +264,8 @@ This is a floor, not full masking. It can't tell a secret in a path, such as
 redacted value can also end it early, so that the rest of it is sent, because
 Flutter decodes a deep link before naming the route. Where that matters, give
 the route a name of its own, such as `RouteSettings(name: '/reset')`. Properties
-you pass to `Pug.track` yourself are never redacted.
+you pass to `Pug.track` yourself, and a `$url` or `$referrer` from your own
+`PugAutoPropertyProvider`, are never redacted.
 
 ## Track Events
 
