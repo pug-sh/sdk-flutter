@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'auto_properties.dart';
 import 'contracts.dart';
 import 'tracking_consent.dart';
+import 'url_redaction.dart';
 
 class PugOptions {
   const PugOptions({
@@ -13,6 +14,7 @@ class PugOptions {
     this.autoTrack = true,
     this.autoPageViews = true,
     this.autoInstallEvents = true,
+    this.redactUrlParams = const UrlRedaction.defaults(),
     this.dryRun = false,
     this.trackingConsent = const TrackingConsentConfig(),
     this.logger = const NoopPugLogger(),
@@ -35,6 +37,11 @@ class PugOptions {
   /// Independent of [autoTrack], like [autoPageViews]: it is a one-shot check
   /// at start, not a lifecycle subscription.
   final bool autoInstallEvents;
+
+  /// Which query and fragment params are redacted from the route names sent as
+  /// `$url`, `$referrer` and `screenName`. By default, credentials and direct
+  /// identifiers.
+  final UrlRedaction redactUrlParams;
   final bool dryRun;
   final TrackingConsentConfig trackingConsent;
   final PugLogger logger;
@@ -61,6 +68,7 @@ class PugOptions {
     bool? autoTrack,
     bool? autoPageViews,
     bool? autoInstallEvents,
+    UrlRedaction? redactUrlParams,
     bool? dryRun,
     TrackingConsentConfig? trackingConsent,
     PugLogger? logger,
@@ -77,6 +85,7 @@ class PugOptions {
       autoTrack: autoTrack ?? this.autoTrack,
       autoPageViews: autoPageViews ?? this.autoPageViews,
       autoInstallEvents: autoInstallEvents ?? this.autoInstallEvents,
+      redactUrlParams: redactUrlParams ?? this.redactUrlParams,
       dryRun: dryRun ?? this.dryRun,
       trackingConsent: trackingConsent ?? this.trackingConsent,
       logger: logger ?? this.logger,

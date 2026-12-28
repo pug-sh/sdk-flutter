@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pug_flutter/pug_flutter.dart';
@@ -268,6 +269,75 @@ void main() {
     expect(events.last.customProperties['screenName']?.value, '/profile');
     expect(events.last.autoProperties[r'$url']?.value, '/profile');
     expect(events.last.autoProperties[r'$referrer']?.value, '/home');
+  });
+
+  testWidgets('a deep link sends no secrets as route properties', (
+    tester,
+  ) async {
+    final client = testClient(autoPageViews: true);
+    PugRouteObserver.onRouteChanged = client.notifyRouteChanged;
+    addTearDown(() => PugRouteObserver.onRouteChanged = null);
+
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      WidgetsApp(
+        navigatorKey: navigatorKey,
+        navigatorObservers: [PugRouteObserver()],
+        color: const Color(0xFF000000),
+        onGenerateRoute:
+            (settings) => PageRouteBuilder<void>(
+              settings: settings,
+              pageBuilder:
+                  (context, animation, secondaryAnimation) =>
+                      const SizedBox.shrink(),
+            ),
+      ),
+    );
+    // The embedder's own message, so that the route gets the name Flutter
+    // gives it: the link's path and query, percent-decoded.
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      SystemChannels.navigation.name,
+      SystemChannels.navigation.codec.encodeMethodCall(
+        const MethodCall('pushRouteInformation', {
+          'location':
+              'https://app.example.com/login?email=jane%40example.com'
+              '&next=%2Finvite%3Ftoken%3Ds3cr3t&lang=en',
+          'state': null,
+        }),
+      ),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    unawaited(navigatorKey.currentState!.pushNamed('/home'));
+    await tester.pumpAndSettle();
+
+    // Destroyed before the checks: after a failed one, only the tear-down would
+    // destroy the client, and there it waits forever on a future from the
+    // test's fake-async zone.
+    final events = client.queue.peekUnlocked();
+    await client.destroy();
+
+    const redacted =
+        '/login?email=redacted&next=/invite?token=redacted&lang=en';
+    final [_, login, home] = events;
+    expect(login.customProperties['screenName']?.value, redacted);
+    expect(login.autoProperties[r'$url']?.value, redacted);
+    expect(home.autoProperties[r'$referrer']?.value, redacted);
+  });
+
+  test('routes that differ only in a redacted value are two screens', () {
+    final client = testClient(autoPageViews: true);
+
+    client.notifyRouteChanged('/invite?token=a', null);
+    client.notifyRouteChanged('/invite?token=b', '/invite?token=a');
+    client.notifyRouteChanged('/invite?token=b', '/invite?token=a');
+
+    expect(
+      client.queue.peekUnlocked().map(
+        (event) => event.customProperties['screenName']?.value,
+      ),
+      ['/invite?token=redacted', '/invite?token=redacted'],
+    );
   });
 
   testWidgets('removing a route below the top leaves the tracked route alone', (

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 import 'contracts.dart';
+import 'url_redaction.dart';
 
 /// Holds the current/previous route and emits the navigation event kind the
 /// proto allows on the running platform.
@@ -10,18 +11,25 @@ import 'contracts.dart';
 /// event (matching the web SDK), so it is tracked even when [autoPageViews] is
 /// disabled. Only the navigation event itself is gated; it carries no explicit
 /// url/referrer props and relies on the auto-properties instead.
+///
+/// Routes are redacted as they are stored, so `$url`, `$referrer` and
+/// `screenName` can't disagree.
 class NavigationTracker {
   NavigationTracker({
     required bool autoPageViews,
+    required UrlRedaction redaction,
     required PugLogger logger,
     required void Function(String kind, Map<String, Object?> props) capture,
   }) : _autoPageViews = autoPageViews,
+       _redaction = redaction,
        _logger = logger,
        _capture = capture;
 
   final bool _autoPageViews;
+  final UrlRedaction _redaction;
   final PugLogger _logger;
   final void Function(String kind, Map<String, Object?> props) _capture;
+  String? _reportedRoute;
   String? _currentRoute;
   String? _previousRoute;
   bool _warnedNoNavPlatform = false;
@@ -30,10 +38,14 @@ class NavigationTracker {
 
   String? get referrer => _previousRoute;
 
-  void didChangeRoute(String? url) {
-    if (url == _currentRoute) {
+  void didChangeRoute(String? route) {
+    // Compared as reported: two routes that differ only in a redacted value are
+    // still a change.
+    if (route == _reportedRoute) {
       return;
     }
+    _reportedRoute = route;
+    final url = route == null ? null : redactUrl(route, _redaction);
     _previousRoute = _currentRoute;
     _currentRoute = url;
     if (!_autoPageViews) {
@@ -66,6 +78,7 @@ class NavigationTracker {
   }
 
   void clear() {
+    _reportedRoute = null;
     _currentRoute = null;
     _previousRoute = null;
   }

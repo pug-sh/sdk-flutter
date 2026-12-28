@@ -27,6 +27,7 @@ PugClient testClient({
   bool autoTrack = false,
   bool autoPageViews = false,
   bool autoInstallEvents = false,
+  UrlRedaction redactUrlParams = const UrlRedaction.defaults(),
   WidgetsBinding? lifecycleBinding,
 }) {
   final client = PugClient(
@@ -41,6 +42,7 @@ PugClient testClient({
       autoTrack: autoTrack,
       autoPageViews: autoPageViews,
       autoInstallEvents: autoInstallEvents,
+      redactUrlParams: redactUrlParams,
       batch: const BatchConfig(maxWaitMs: 60000),
     ),
     clock: clock ?? FakeClock(1000),

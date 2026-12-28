@@ -1,3 +1,14 @@
+## Unreleased
+
+* **Breaking:** the values of sensitive query and fragment params in a route
+  name, such as `token`, `code`, `email` and `password`, are replaced with
+  `redacted` in `$url`, `$referrer` and `screenName`, so `/reset?token=abc` is
+  sent as `/reset?token=redacted`. A route name used to be sent as it was, so a
+  screen opened from a password reset or sign-in link put its token on every
+  event. Filters and breakdowns on the old values miss the new events, and events
+  still queued on a device from an earlier version are sent as they were.
+  `PugOptions.redactUrlParams` replaces the list of params or turns this off.
+
 ## 0.3.1
 
 * An event kind or an external ID can be at most 255 characters, the server's
