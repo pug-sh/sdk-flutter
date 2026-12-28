@@ -65,7 +65,7 @@ void main() {
         '/cb?api%2Fkey=s3cr3t&page=2': '/cb?api%2Fkey=redacted&page=2',
         // As Flutter hands that link to a running app.
         '/cb?api/key=s3cr3t&page=2': '/cb?api/key=redacted&page=2',
-        '/cb?page=2&password;hint=s3cr3t': '/cb?page=2&password;hint=redacted',
+        '/cb?page=2&api/key=s3cr3t': '/cb?page=2&api/key=redacted',
         '/cb#api/key=s3cr3t': '/cb#api/key=redacted',
         '/login?next=%2Fcb%3Fapi%252Fkey%3Ds3cr3t&lang=en':
             '/login?next=%2Fcb%3Fapi%252Fkey%3Dredacted&lang=en',
@@ -98,6 +98,10 @@ void main() {
         '/files/50%25%3Fdraft%3D1': '/files/50%25%3Fdraft%3D1',
         // The sensitive word is in a route or a value, not in the name.
         '/#/reset-password;step=2': '/#/reset-password;step=2',
+        '/?password;step=2': '/?password;step=2',
+        '/#password;step=2': '/#password;step=2',
+        '/?next=%2Fa%3Fpassword%3Bstep%3D2':
+            '/?next=%2Fa%3Fpassword%3Bstep%3D2',
         '/login?next=/reset-password/step=2':
             '/login?next=/reset-password/step=2',
         '/?grant=password;lang=en': '/?grant=password;lang=en',
@@ -239,6 +243,7 @@ void main() {
       '/?Over+18?=7': '/?Over+18?=redacted',
       '/?a%3Db=7': '/?a%3Db=redacted',
       '/?%2574oken=7': '/?%2574oken=redacted',
+      '/?%25%37%34oken=7': '/?%25%37%34oken=redacted',
       '/?myuser/id=7&user_id=8': '/?myuser/id=7&user_id=8',
     };
 

@@ -84,9 +84,9 @@ final RegExp _queryOrFragment = RegExp(
   caseSensitive: false,
 );
 
-// The end of the text before a param's `=`. Its name can hold a `/` or `;`, as
+// The end of the text before a param's `=`. Its name can hold a `/`, as
 // api%2Fkey does, but in a route or after a `;` only the last part is the name.
-final RegExp _fullName = RegExp(r'[?&#](?!/)[^?&#=]*$');
+final RegExp _fullName = RegExp(r'[?&#](?!/)[^?&#;=]*$');
 final RegExp _lastPart = RegExp(r'[?&#;/=][^?&#;/=]*$');
 
 // Everything a param can start after. Group 1 is an `&` and group 2 an `=`. A
@@ -118,9 +118,10 @@ String redactUrl(String url, UrlRedaction redaction) {
   if (!redaction._enabled) {
     return url;
   }
-  final names = redaction._params?.map(
-    (param) => RegExp.escape(_decode(param).toLowerCase()),
-  );
+  // As written too: a listed name can hold a literal `%74`.
+  final names = redaction._params
+      ?.expand((param) => [param, _decode(param)])
+      .map((name) => RegExp.escape(name.toLowerCase()));
   final listed =
       names == null ? null : RegExp('[?&#;/=](?:${names.join('|')})\$');
   return url.replaceAllMapped(
