@@ -84,10 +84,15 @@ final RegExp _queryOrFragment = RegExp(
   caseSensitive: false,
 );
 
-// The end of the text before a param's `=`. Its name can hold a `/`, as
-// api%2Fkey does, but in a route or after a `;` only the last part is the name.
-final RegExp _fullName = RegExp(r'[?&#](?!/)[^?&#;=]*$');
-final RegExp _lastPart = RegExp(r'[?&#;/=][^?&#;/=]*$');
+// What a param's name comes after. A `/` counts only in what can be a route,
+// after a `#`, `;`, `=` or `?/`. Elsewhere it is part of the name, so
+// promo%2Fcode is not a `code`.
+const String _beforeName = r'(?:[?&]|(?:[?&]/|[#;=])(?:[^?&#;=]*/)?)';
+
+// The end of the text before a param's `=`. Both are tried, because `#api/key`
+// can be a param named api/key or a route with a param named key.
+final RegExp _fullName = RegExp(r'[?&#](?!/)([^?&#;=]*)$');
+final RegExp _lastPart = RegExp('$_beforeName([^?&#;/=]*)\$');
 
 // Everything a param can start after. Group 1 is an `&` and group 2 an `=`. A
 // URL inside the path or another param's value can still have them
@@ -104,7 +109,7 @@ final RegExp _notLetter = RegExp('[^a-z]');
 // A journal's number ends in ssn too. Only as a word of its own, because an
 // apissn is an api_ssn.
 final RegExp _issn = RegExp(
-  r'(?:[^a-zA-Z]|[a-z](?=[A-Z]))[eEpP]?(?:[iI]ssn|ISSN)[^a-zA-Z]*$',
+  r'(?:^|[^a-zA-Z]|[a-z](?=[A-Z]))[eEpP]?(?:[iI]ssn|ISSN)[^a-zA-Z]*$',
 );
 
 /// Redacts the params in the query and fragment of [url] and leaves every other
@@ -123,7 +128,7 @@ String redactUrl(String url, UrlRedaction redaction) {
       ?.expand((param) => [param, _decode(param)])
       .map((name) => RegExp.escape(name.toLowerCase()));
   final listed =
-      names == null ? null : RegExp('[?&#;/=](?:${names.join('|')})\$');
+      names == null ? null : RegExp('$_beforeName(?:${names.join('|')})\$');
   return url.replaceAllMapped(
     _queryOrFragment,
     (match) => _redactParams(match[0]!, listed),
@@ -186,7 +191,7 @@ bool _isSensitive(String text, RegExp? listed) {
     return listed.hasMatch(decoded.toLowerCase());
   }
   return [_fullName, _lastPart].any((pattern) {
-    final name = pattern.stringMatch(decoded) ?? '';
+    final name = pattern.firstMatch(decoded)?[1] ?? '';
     final letters = name.toLowerCase().replaceAll(_notLetter, '');
     return _sensitiveName.hasMatch(letters) ||
         _sensitiveWholeName.hasMatch(letters) ||
