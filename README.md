@@ -148,7 +148,7 @@ with `$` to keep them distinct from your properties:
 | `$appName`, `$appPackage`, `$appVersion`, `$appBuild` | Host app identity, where available. |
 | `$deviceManufacturer`, `$deviceModel` | Device identity, where available. |
 | `$networkType` | `wifi`, `mobile`, `ethernet`, `vpn`, `bluetooth`, `other`, `none`, or `unknown`. |
-| `$url`, `$referrer` | Current and previous route, once `PugRouteObserver` reports a change, with [sensitive params redacted](#route-redaction). |
+| `$url`, `$referrer` | Current and previous route, once `PugRouteObserver` reports a change, with [sensitive params redacted](#route-redaction). A value from a custom `PugAutoPropertyProvider` replaces the route and is not redacted. |
 
 `$platform` is a contract shared across the Pug SDKs rather than a Flutter
 detail: the values are lowercase so that a breakdown by platform reconciles
