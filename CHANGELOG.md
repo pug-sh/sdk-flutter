@@ -1,4 +1,4 @@
-## Unreleased
+## 0.4.0
 
 * **Breaking:** the values of sensitive query and fragment params in a route
   name, such as `token`, `code`, `email` and `password`, are replaced with
@@ -8,6 +8,8 @@
   event. Filters and breakdowns on the old values miss the new events, and events
   still queued on a device from an earlier version are sent as they were.
   `PugOptions.redactUrlParams` replaces the list of params or turns this off.
+* `Pug.track.adImpression` and `PugEventNames.adImpression` are new, for an ad
+  shown in the app and what it earned.
 
 ## 0.3.1
 
