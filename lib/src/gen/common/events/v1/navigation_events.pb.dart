@@ -145,6 +145,7 @@ class ClickProperties extends $pb.GeneratedMessage {
     $core.String? text,
     $core.int? x,
     $core.int? y,
+    $core.String? href,
   }) {
     final result = create();
     if (class_1 != null) result.class_1 = class_1;
@@ -153,6 +154,7 @@ class ClickProperties extends $pb.GeneratedMessage {
     if (text != null) result.text = text;
     if (x != null) result.x = x;
     if (y != null) result.y = y;
+    if (href != null) result.href = href;
     return result;
   }
 
@@ -176,6 +178,7 @@ class ClickProperties extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'text')
     ..aI(5, _omitFieldNames ? '' : 'x')
     ..aI(6, _omitFieldNames ? '' : 'y')
+    ..aOS(7, _omitFieldNames ? '' : 'href')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -250,6 +253,24 @@ class ClickProperties extends $pb.GeneratedMessage {
   $core.bool hasY() => $_has(5);
   @$pb.TagNumber(6)
   void clearY() => $_clearField(6);
+
+  /// Where the clicked link goes, when the click was on a link or inside one:
+  /// the origin and path of a web address, or only the scheme of any other link.
+  /// "redacted" stands for the number, address or invite code in a phone, text,
+  /// email, WhatsApp or Telegram link, as in "tel:redacted",
+  /// "https://wa.me/redacted", "https://t.me/redacted" and
+  /// "https://api.whatsapp.com/send?phone=redacted", the one query kept. A link
+  /// that only shares the page has no "redacted", as in "mailto:". Unset for a
+  /// click on anything else, for a link to a script or to a place on the same
+  /// page, and inside an element marked data-pug-no-capture or contenteditable.
+  @$pb.TagNumber(7)
+  $core.String get href => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set href($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasHref() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearHref() => $_clearField(7);
 }
 
 /// Multiple rapid clicks on the same target, typically detected by

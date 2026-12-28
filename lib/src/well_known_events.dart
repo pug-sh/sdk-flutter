@@ -10,6 +10,7 @@ import 'well_known_event_schemas.dart';
 class PugEventNames {
   const PugEventNames._();
 
+  static const adImpression = 'ad_impression';
   static const addToCart = 'add_to_cart';
   static const apiKeyCreated = 'api_key_created';
   static const apiKeyRevoked = 'api_key_revoked';
@@ -137,6 +138,7 @@ class PugEventNames {
   /// The full set of well-known event kind strings, in the
   /// same order as the per-event constants.
   static const all = <String>[
+    adImpression,
     addToCart,
     apiKeyCreated,
     apiKeyRevoked,
