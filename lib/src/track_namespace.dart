@@ -59,6 +59,40 @@ class TrackNamespace {
         parts.skip(1).map((p) => p[0].toUpperCase() + p.substring(1)).join();
   }
 
+  /// Tracks a `ad_impression` event.
+  ///
+  /// Named args define the typed schema fields and always win over [extras].
+  /// Any [extras] key that collides with a named arg is dropped and logged
+  /// at WARN level (the named arg always wins).
+  void adImpression({
+    double? amount,
+    String? currency,
+    String? source,
+    String? format,
+    String? unit,
+    String? placement,
+    Map<String, Object?> extras = const {},
+    TrackOptions options = const TrackOptions(),
+  }) {
+    const eventName = PugEventNames.adImpression;
+    _ctx.capture(
+      eventName,
+      props: _merge(
+        methodName: 'adImpression',
+        explicit: <String, Object?>{
+          if (amount != null) 'amount': amount,
+          if (currency != null) 'currency': currency,
+          if (source != null) 'source': source,
+          if (format != null) 'format': format,
+          if (unit != null) 'unit': unit,
+          if (placement != null) 'placement': placement,
+        },
+        extras: extras,
+      ),
+      options: options,
+    );
+  }
+
   /// Tracks a `add_to_cart` event.
   ///
   /// Named args define the typed schema fields and always win over [extras].
