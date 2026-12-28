@@ -98,6 +98,7 @@ void main() {
         '/files/50%25%3Fdraft%3D1': '/files/50%25%3Fdraft%3D1',
         // The sensitive word is in a route or a value, not in the name.
         '/#/reset-password;step=2': '/#/reset-password;step=2',
+        '/#/reset-password/step=2': '/#/reset-password/step=2',
         '/?password;step=2': '/?password;step=2',
         '/#password;step=2': '/#password;step=2',
         '/?next=%2Fa%3Fpassword%3Bstep%3D2':
@@ -165,9 +166,12 @@ void main() {
         'token_type',
         'max_tokens',
         'promo_code',
+        'promo%2Fcode',
+        'promo/code',
         'zipCode',
         'code_challenge',
         'require_auth',
+        'require%2Fauth',
         'email_campaign',
         'passwordless',
         'secretary_id',
@@ -185,6 +189,16 @@ void main() {
       expect(names.map((name) => redact('/?$name=7')), [
         for (final name in names) '/?$name=7',
       ]);
+    });
+
+    test('keeps a param that comes after a sensitive word', () {
+      final urls = [
+        for (final delimiter in ['?', '&', '%23']) ...[
+          '/?password${delimiter}step=2',
+          '/?grant=password${delimiter}step=2',
+        ],
+      ];
+      expect(urls.map(redact), urls);
     });
   });
 
@@ -250,9 +264,35 @@ void main() {
     expect({for (final url in urls.keys) url: redact(url, redaction)}, urls);
   });
 
-  test('reads a long nested link without stalling', () {
+  test('a slash is part of a name in a query, but not in a route', () {
+    for (final (name, redaction) in [
+      ('code', const UrlRedaction.defaults()),
+      ('id', const UrlRedaction.only(['id'])),
+    ]) {
+      final urls = {
+        '/?my%2F$name=7': '/?my%2F$name=7',
+        '/?page=2&my/$name=7': '/?page=2&my/$name=7',
+        '/login?next=/cb?my/$name=7': '/login?next=/cb?my/$name=7',
+        '/login?next=%2Fcb%3Fmy%252F$name%3D7':
+            '/login?next=%2Fcb%3Fmy%252F$name%3D7',
+        '/#/my/$name=7': '/#/my/$name=redacted',
+        '/#/my;tab/$name=7': '/#/my;tab/$name=redacted',
+        // This can be a param too, but a route's must not be missed.
+        '/#my/$name=7': '/#my/$name=redacted',
+        '/?/my/$name=7': '/?/my/$name=redacted',
+        '/?page=2&/my/$name=7': '/?page=2&/my/$name=redacted',
+        '/?next=/my/$name=7': '/?next=/my/$name=redacted',
+      };
+      expect({for (final url in urls.keys) url: redact(url, redaction)}, urls);
+    }
+  });
+
+  test('reads a long link without stalling', () {
     final watch = Stopwatch()..start();
     redact('/login?next=%2Fa%3F${'x%3D1%26' * 4000}');
+    for (final delimiter in ['#', ';', '%3D']) {
+      redact('/#${'a$delimiter' * 16000}=1');
+    }
     expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
   });
 
