@@ -52,6 +52,8 @@ void main() {
             '/login?next=%2Fcb%23code%3Dredacted',
         '/login?next=%2Fcb%3Fstate%3Dcode%3Ds3cr3t':
             '/login?next=%2Fcb%3Fstate%3Dcode%3Dredacted',
+        '/login?next=%2Fcb%3Fstate%3Dcode=s3cr3t':
+            '/login?next=%2Fcb%3Fstate%3Dcode=redacted',
         '/login?next=%2Fa%3Fb%3D%252Fc%253Fcode%253Ds3cr3t%2526d%253D1%26e%3D2':
             '/login?next=%2Fa%3Fb%3D%252Fc%253Fcode%253Dredacted%2526d%253D1%26e%3D2',
         '/login?next=%2Fa%3Fuser%255Bemail%255D%3Ds3cr3t':
