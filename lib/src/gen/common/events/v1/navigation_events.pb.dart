@@ -146,6 +146,7 @@ class ClickProperties extends $pb.GeneratedMessage {
     $core.int? x,
     $core.int? y,
     $core.String? href,
+    $core.String? label,
   }) {
     final result = create();
     if (class_1 != null) result.class_1 = class_1;
@@ -155,6 +156,7 @@ class ClickProperties extends $pb.GeneratedMessage {
     if (x != null) result.x = x;
     if (y != null) result.y = y;
     if (href != null) result.href = href;
+    if (label != null) result.label = label;
     return result;
   }
 
@@ -179,6 +181,7 @@ class ClickProperties extends $pb.GeneratedMessage {
     ..aI(5, _omitFieldNames ? '' : 'x')
     ..aI(6, _omitFieldNames ? '' : 'y')
     ..aOS(7, _omitFieldNames ? '' : 'href')
+    ..aOS(8, _omitFieldNames ? '' : 'label')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -271,6 +274,26 @@ class ClickProperties extends $pb.GeneratedMessage {
   $core.bool hasHref() => $_has(6);
   @$pb.TagNumber(7)
   void clearHref() => $_clearField(7);
+
+  /// What the clicked control is called, up to 50 characters, when the click was
+  /// on a link, a button, a tab, a menu item or a details summary, or inside
+  /// one: its aria-label, or else its own text, or else the text inside it when
+  /// that is in one piece, or else the alt or aria-label of its only image, as
+  /// in "Home" for a logo. Unset for a click on anything else, and where a label
+  /// could give away more: on a card, which is a control around several pieces
+  /// of text with none of its own, on a field such as a checkbox or a dropdown,
+  /// on a link whose href reads "redacted", on an element that is
+  /// contenteditable or marked data-pug-no-capture, or has a marked part, and
+  /// when the label holds an email address, a phone or card number, or a date
+  /// with its year.
+  @$pb.TagNumber(8)
+  $core.String get label => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set label($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasLabel() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearLabel() => $_clearField(8);
 }
 
 /// Multiple rapid clicks on the same target, typically detected by
