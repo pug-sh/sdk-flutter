@@ -10,7 +10,7 @@ WELL_KNOWN_PROTO_FILES := google/protobuf/descriptor.proto
 PROTO_MODULE := buf.build/pugsh/pug
 PROTO_COMMIT := 5ec05eb05c7d452384aaea250eff8698
 
-.PHONY: protos sync-protos typed-track check-codegen verify-version format analyze test check ci proto-latest
+.PHONY: protos sync-protos typed-track check-codegen verify-version format analyze analyze-gen test check ci proto-latest
 
 sync-protos:
 	@command -v buf >/dev/null || (echo "buf CLI is required; install: brew install bufbuild/buf/buf" && exit 1)
@@ -74,6 +74,11 @@ format:
 analyze:
 	flutter analyze
 
+# analysis_options.yaml excludes lib/src/gen, and the analyzer skips an excluded
+# directory even when it is named, but not a file. Only errors fail this.
+analyze-gen:
+	dart analyze --no-fatal-warnings $$(find $(PROTO_OUT) -name '*.dart')
+
 test:
 	flutter test
 
@@ -82,8 +87,8 @@ test:
 # diffs against the committed files, so it catches the case where the proto
 # sources were updated but `make typed-track` was not re-run. Run `make
 # protos` manually before commit when proto sources change.
-check: verify-version check-codegen format analyze test
+check: verify-version check-codegen format analyze analyze-gen test
 
 # `ci` is the strict CI target: regenerates protobufs from scratch and then
 # runs every other check. Requires `protoc` + `protoc-gen-dart` on PATH.
-ci: protos verify-version check-codegen format analyze test
+ci: protos verify-version check-codegen format analyze analyze-gen test

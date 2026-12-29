@@ -16,6 +16,7 @@ Minimum supported SDKs are Dart `>=3.7.0 <4.0.0` and Flutter `>=3.29.0`. This fl
 make protos       # Generate Dart protobuf files from proto/**/*.proto
 dart format lib test
 flutter analyze
+make analyze-gen  # errors in lib/src/gen, which flutter analyze skips
 flutter test
 flutter test --platform chrome test/web   # browser-only tests; the VM run skips them
 make check        # protos + format + analyze + test
