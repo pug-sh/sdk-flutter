@@ -32,7 +32,7 @@ Or add it to `pubspec.yaml` directly:
 
 ```yaml
 dependencies:
-  pug_flutter: ^0.4.0
+  pug_flutter: ^0.4.1
 ```
 
 ## Initialize

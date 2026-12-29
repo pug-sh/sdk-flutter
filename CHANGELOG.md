@@ -1,3 +1,8 @@
+## 0.4.1
+
+* The generated protobuf code is up to date with the latest event schemas.
+  Nothing changes for apps.
+
 ## 0.4.0
 
 * **Breaking:** the values of sensitive query and fragment params in a route
