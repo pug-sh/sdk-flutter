@@ -40,7 +40,7 @@ protos:
 # Prune stray per-message pbenum files, but keep the ones a committed .pb.dart
 # still imports. Dropping common/events/v1/options.pbenum.dart (the Platform
 # enum, imported by options.pb.dart) leaves a dangling import that fails analysis.
-	find $(PROTO_OUT) -name '*.pbenum.dart' ! -path '$(PROTO_OUT)/buf/validate/validate.pbenum.dart' ! -path '$(PROTO_OUT)/google/protobuf/descriptor.pbenum.dart' ! -path '$(PROTO_OUT)/common/events/v1/options.pbenum.dart' -delete
+	find $(PROTO_OUT) -name '*.pbenum.dart' ! -path '$(PROTO_OUT)/buf/validate/validate.pbenum.dart' ! -path '$(PROTO_OUT)/google/protobuf/descriptor.pbenum.dart' ! -path '$(PROTO_OUT)/common/events/v1/options.pbenum.dart' ! -path '$(PROTO_OUT)/common/v1/recording.pbenum.dart' -delete
 	rm -f $(PROTO_OUT)/google/protobuf/descriptor.pb.dart
 	$(MAKE) typed-track
 
