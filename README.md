@@ -413,8 +413,8 @@ Pug.track.paymentFailed(
 );
 ```
 
-- Anything but `true` or `false` is dropped with a warning, and the event counts
-  as its kind says.
+- Anything but `true` or `false` is dropped with a warning, as if the event had
+  no mark.
 - The `app_update` that the SDK tracks is passive, since the first launch after an
   update can be one in the background. It stands outside the session that
   `app_open` begins.
