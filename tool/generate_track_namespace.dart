@@ -126,6 +126,7 @@ class _Event {
     required this.sourceFile,
     required this.kind,
     required this.platforms,
+    required this.passive,
     required this.fields,
     required this.skippedFields,
   });
@@ -134,6 +135,7 @@ class _Event {
   final String sourceFile;
   final String? kind;
   final List<String> platforms;
+  final bool passive;
   final List<_Field> fields;
   final List<_SkippedField> skippedFields;
 }
@@ -221,6 +223,10 @@ final RegExp _kindRe = RegExp(
 
 final RegExp _platformRe = RegExp(
   r'option\s+\(\s*common\.events\.v1\.platforms\s*\)\s*=\s*(\w+)\s*;',
+);
+
+final RegExp _passiveRe = RegExp(
+  r'option\s+\(\s*common\.events\.v1\.passive\s*\)\s*=\s*true\s*;',
 );
 
 /// A field declaration line — captures type, name, and optional inline
@@ -312,6 +318,7 @@ _Event _parseMessageBody(
     sourceFile: sourceFile,
     kind: kind,
     platforms: platforms,
+    passive: _passiveRe.hasMatch(strippedBody),
     fields: fields,
     skippedFields: skippedFields,
   );
@@ -674,6 +681,16 @@ String _renderMethod(_Event event) {
     '  /// Any [extras] key that collides with a named arg is dropped and logged',
   );
   buf.writeln('  /// at WARN level (the named arg always wins).');
+  if (event.passive) {
+    buf.writeln('  ///');
+    buf.writeln(
+      "  /// A passive event: it can come while the user isn't there, so it begins no",
+    );
+    buf.writeln(
+      '  /// session and keeps none going. When the user is there, pass',
+    );
+    buf.writeln("  /// `{r'\$passive': false}` as [extras].");
+  }
   buf.writeln('  void $dartMethodName({');
   for (final f in requiredFields) {
     buf.writeln('    required ${f.dartType} ${f.dartName},');
@@ -803,14 +820,15 @@ String _renderSchemaMap(List<_Event> events) {
   final buf = StringBuffer();
   buf.writeln('const wellKnownEventSchemas = <String, WellKnownEventSchema>{');
   for (final event in events) {
+    final passive = event.passive ? ', passive: true' : '';
     if (event.fields.isEmpty) {
-      buf.writeln("  '${event.kind}': WellKnownEventSchema({}),");
+      buf.writeln("  '${event.kind}': WellKnownEventSchema({}$passive),");
     } else {
       buf.writeln("  '${event.kind}': WellKnownEventSchema({");
       for (final f in event.fields) {
         buf.writeln("    '${f.dartName}': ${f.schemaFieldConstant},");
       }
-      buf.writeln('  }),');
+      buf.writeln('  }$passive),');
     }
   }
   buf.write('};');

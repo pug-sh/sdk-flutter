@@ -330,6 +330,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void appUpdate({
     required String appVersion,
     String? previousVersion,
@@ -1132,6 +1136,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void chatMessageReceived({
     required String conversationId,
     String? messageId,
@@ -1979,6 +1987,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void invoiceFailed({
     required String invoiceId,
     String? subscriptionId,
@@ -2015,6 +2027,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void invoicePaid({
     required String invoiceId,
     String? subscriptionId,
@@ -2145,6 +2161,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void notificationReceived({
     required String campaignId,
     String? notificationType,
@@ -2197,6 +2217,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void orderRefunded({
     required String orderId,
     double? amount,
@@ -2269,6 +2293,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void paymentFailed({
     String? paymentId,
     String? invoiceId,
@@ -2359,6 +2387,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void paymentSucceeded({
     String? paymentId,
     String? invoiceId,
@@ -2563,6 +2595,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void refundFailed({
     required String orderId,
     String? refundId,
@@ -2948,6 +2984,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void subscriptionRenewed({
     required String subscriptionId,
     String? planId,
@@ -3042,6 +3082,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void subscriptionTrialWillEnd({
     required String subscriptionId,
     String? planId,
@@ -3126,6 +3170,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void supportTicketResolved({
     required String ticketId,
     String? resolution,
@@ -3200,6 +3248,10 @@ class TrackNamespace {
   /// Named args define the typed schema fields and always win over [extras].
   /// Any [extras] key that collides with a named arg is dropped and logged
   /// at WARN level (the named arg always wins).
+  ///
+  /// A passive event: it can come while the user isn't there, so it begins no
+  /// session and keeps none going. When the user is there, pass
+  /// `{r'$passive': false}` as [extras].
   void trialConverted({
     String? trialId,
     String? subscriptionId,

@@ -56,7 +56,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
   'app_update': WellKnownEventSchema({
     'appVersion': _stringField,
     'previousVersion': _stringField,
-  }),
+  }, passive: true),
   'audio_completed': WellKnownEventSchema({'audioId': _stringField}),
   'audio_pause': WellKnownEventSchema({
     'audioId': _stringField,
@@ -209,7 +209,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'attachmentCount': _intField,
     'threadId': _stringField,
     'parentMessageId': _stringField,
-  }),
+  }, passive: true),
   'chat_message_sent': WellKnownEventSchema({
     'conversationId': _stringField,
     'messageId': _stringField,
@@ -369,7 +369,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'reason': _stringField,
     'planId': _stringField,
     'planName': _stringField,
-  }),
+  }, passive: true),
   'invoice_paid': WellKnownEventSchema({
     'invoiceId': _stringField,
     'subscriptionId': _stringField,
@@ -377,7 +377,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'currency': _stringField,
     'planId': _stringField,
     'planName': _stringField,
-  }),
+  }, passive: true),
   'mfa_disabled': WellKnownEventSchema({'method': _stringField}),
   'mfa_enabled': WellKnownEventSchema({'method': _stringField}),
   'notification_clicked': WellKnownEventSchema({
@@ -391,7 +391,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
   'notification_received': WellKnownEventSchema({
     'campaignId': _stringField,
     'notificationType': _stringField,
-  }),
+  }, passive: true),
   'nps_submitted': WellKnownEventSchema({
     'score': _intField,
     'comment': _stringField,
@@ -401,7 +401,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'amount': _doubleField,
     'currency': _stringField,
     'reason': _stringField,
-  }),
+  }, passive: true),
   'password_reset_completed': WellKnownEventSchema({}),
   'password_reset_requested': WellKnownEventSchema({}),
   'payment_failed': WellKnownEventSchema({
@@ -413,7 +413,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'reason': _stringField,
     'planId': _stringField,
     'planName': _stringField,
-  }),
+  }, passive: true),
   'payment_method_added': WellKnownEventSchema({
     'paymentMethodId': _stringField,
     'paymentMethodType': _stringField,
@@ -430,7 +430,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'currency': _stringField,
     'planId': _stringField,
     'planName': _stringField,
-  }),
+  }, passive: true),
   'product_list_viewed': WellKnownEventSchema({
     'listId': _stringField,
     'listName': _stringField,
@@ -476,7 +476,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'amount': _doubleField,
     'currency': _stringField,
     'reason': _stringField,
-  }),
+  }, passive: true),
   'remove_from_cart': WellKnownEventSchema({
     'productId': _stringField,
     'price': _doubleField,
@@ -536,7 +536,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'amount': _doubleField,
     'currency': _stringField,
     'planName': _stringField,
-  }),
+  }, passive: true),
   'subscription_resumed': WellKnownEventSchema({
     'subscriptionId': _stringField,
     'planId': _stringField,
@@ -555,7 +555,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'planId': _stringField,
     'trialId': _stringField,
     'planName': _stringField,
-  }),
+  }, passive: true),
   'support_chat_started': WellKnownEventSchema({
     'conversationId': _stringField,
     'topic': _stringField,
@@ -568,7 +568,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
   'support_ticket_resolved': WellKnownEventSchema({
     'ticketId': _stringField,
     'resolution': _stringField,
-  }),
+  }, passive: true),
   'survey_completed': WellKnownEventSchema({
     'surveyId': _stringField,
     'questionCount': _intField,
@@ -581,7 +581,7 @@ const wellKnownEventSchemas = <String, WellKnownEventSchema>{
     'amount': _doubleField,
     'currency': _stringField,
     'planName': _stringField,
-  }),
+  }, passive: true),
   'trial_started': WellKnownEventSchema({
     'trialId': _stringField,
     'planId': _stringField,
