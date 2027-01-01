@@ -39,10 +39,16 @@ class Options {
       check: $pb.getCheckFunction($pb.PbFieldType.KE),
       valueOf: Platform.valueOf,
       enumValues: Platform.values);
+  static final passive = $pb.Extension<$core.bool>(
+      _omitMessageNames ? '' : 'google.protobuf.MessageOptions',
+      _omitFieldNames ? '' : 'passive',
+      50003,
+      $pb.PbFieldType.OB);
   static void registerAllExtensions($pb.ExtensionRegistry registry) {
     registry.add(kind);
     registry.add(pii);
     registry.add(platforms);
+    registry.add(passive);
   }
 }
 
