@@ -68,6 +68,9 @@ class BatchCreateRequest extends $pb.GeneratedMessage {
   /// BatchCreate validates each event on its own, as an IncomingEvent, so an
   /// event that breaks a rule, or repeats an earlier kept event's event_id, is
   /// dropped as invalid_event and the rest are kept.
+  /// No event is dropped for a name in custom_properties that starts with '$'.
+  /// Before it validates, BatchCreate moves a $passive that is true or false to
+  /// auto_properties, and leaves out every other such name.
   @$pb.TagNumber(1)
   $pb.PbList<Event> get events => $_getList(0);
 }
@@ -453,6 +456,8 @@ class Event extends $pb.GeneratedMessage {
   void clearEventId() => $_clearField(1);
 
   /// Every pug SDK sets $lib and $sdkVersion here; see docs/architecture/ingestion.md.
+  /// $passive, true or false, says whether the event can come while the person isn't
+  /// there. Without it, the event's kind does (common.events.v1.passive).
   @$pb.TagNumber(2)
   $pb.PbMap<$core.String, $1.PropertyValue> get autoProperties => $_getMap(1);
 

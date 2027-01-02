@@ -51,6 +51,10 @@ class Pug implements TrackContext {
   ///   `DebugPrintPugLogger` drops it in release builds; custom loggers may
   ///   see it in any build mode.
   ///
+  /// A property whose key starts with `$` is reserved and dropped. The one
+  /// exception is `$passive`: true marks an event that can come while the user
+  /// isn't there, so it begins no session and keeps none going.
+  ///
   /// Both shapes are best-effort: failures are caught and logged via the
   /// configured [PugLogger] and never propagate to the host app.
   static final TrackNamespace track = TrackNamespace(_shared);

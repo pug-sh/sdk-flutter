@@ -23,6 +23,7 @@ import 'route_observer.dart';
 import 'state_storage.dart';
 import 'tracking_consent.dart';
 import 'version.dart';
+import 'well_known_event_schemas.dart';
 
 // Event.kind's rule in proto/sdk/events/v1/events.proto.
 final RegExp _eventKindPattern = RegExp(r'^[a-zA-Z0-9_.-]+$');
@@ -485,18 +486,24 @@ class PugClient with WidgetsBindingObserver {
     }
   }
 
+  /// Whether the event can come while the user isn't there: as its mark says,
+  /// else as its [kind] does.
+  bool _isPassive(String kind, Map<String, PropertyValue> autoProperties) {
+    final mark = autoProperties[passiveProperty]?.value;
+    return mark is bool ? mark : wellKnownEventSchemas[kind]?.passive ?? false;
+  }
+
   Event? _createEvent(
     String kind,
     Map<String, Object?> props,
     int? timestampMillis,
   ) {
-    final session = _identity.resolveSession();
-    final profile = _identity.resolveProfile();
     final mapper = PropertyMapper(logger: _options.logger);
     final customProperties = mapper.mapEventProperties(kind, props);
     if (customProperties == null) {
       return null;
     }
+    final mark = customProperties.remove(passiveProperty);
     final currentRoute = _navigation.url;
     final previousRoute = _navigation.referrer;
     final autoProperties = mapper.mapAutoProperties({
@@ -509,13 +516,25 @@ class PugClient with WidgetsBindingObserver {
       r'$lib': pugSdkName,
       r'$sdkVersion': pugSdkVersion,
     });
+    if (mark != null) {
+      autoProperties[passiveProperty] = mark;
+    }
+    final session =
+        _isPassive(kind, autoProperties) ? null : _identity.resolveSession();
+    final profile = _identity.resolveProfile();
     final now = _clock.nowMillis();
-    final updatedSession = _identity.touchSession(session, now);
+    final sessionId =
+        session == null
+            ? _identity.runningSessionId()
+            : _identity.touchSession(session, now).sessionId;
+    final eventId = _ids.nextId();
     return Event(
-      eventId: _ids.nextId(),
+      eventId: eventId,
       projectId: projectId,
       kind: kind,
-      sessionId: updatedSession.sessionId,
+      // The server requires a session, so an event outside one carries its own
+      // ID there.
+      sessionId: sessionId ?? eventId,
       distinctId: profile.externalId ?? profile.anonymousId,
       occurTime: timestampMillis ?? now,
       customProperties: customProperties,

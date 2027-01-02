@@ -117,37 +117,23 @@ class PugIdentity {
   SessionState resolveSession() {
     final now = _clock.nowMillis();
     final deviceId = resolveDeviceId();
-    final stored = _storage.getString(_keys.session);
-    final decoded =
-        stored == null ? null : decodeStoredJsonMap(stored, _logger);
-    final current = decoded == null ? null : _trySessionFromJson(decoded);
-    if (current == null) {
-      final created = SessionState(
-        sessionId: _ids.nextId(),
-        startTime: now,
-        lastActivityTime: now,
-        deviceId: deviceId,
-      );
-      _storeSession(created);
-      return created;
+    final running = _runningSession(now);
+    if (running != null) {
+      return running;
     }
-    final idleMs = now - current.lastActivityTime;
-    final durationMs = now - current.startTime;
-    final shouldRotate =
-        idleMs > _config.idleTimeout.inMilliseconds ||
-        durationMs > _config.maxDuration.inMilliseconds;
-    if (!shouldRotate) {
-      return current;
-    }
-    final rotated = SessionState(
+    final created = SessionState(
       sessionId: _ids.nextId(),
       startTime: now,
       lastActivityTime: now,
       deviceId: deviceId,
     );
-    _storeSession(rotated);
-    return rotated;
+    _storeSession(created);
+    return created;
   }
+
+  /// The session that is running, for a passive event: it begins none and
+  /// keeps none going.
+  String? runningSessionId() => _runningSession(_clock.nowMillis())?.sessionId;
 
   SessionState touchSession(SessionState session, int now) {
     final updated = session.copyWith(lastActivityTime: now);
@@ -237,6 +223,22 @@ class PugIdentity {
     final deviceId = _ids.nextId();
     _storage.setString(_keys.deviceId, deviceId);
     return deviceId;
+  }
+
+  SessionState? _runningSession(int now) {
+    final stored = _storage.getString(_keys.session);
+    final decoded =
+        stored == null ? null : decodeStoredJsonMap(stored, _logger);
+    final session = decoded == null ? null : _trySessionFromJson(decoded);
+    if (session == null) {
+      return null;
+    }
+    final idleMs = now - session.lastActivityTime;
+    final durationMs = now - session.startTime;
+    final hasExpired =
+        idleMs > _config.idleTimeout.inMilliseconds ||
+        durationMs > _config.maxDuration.inMilliseconds;
+    return hasExpired ? null : session;
   }
 
   void _storeSession(SessionState session) {

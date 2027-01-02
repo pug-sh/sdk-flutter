@@ -295,8 +295,8 @@ void main() {
     final event = client.queue.peekUnlocked().single;
     expect(event.customProperties.keys, ['plan']);
     expect(logger.warnings, [
-      r'Pug dropped property "$plan" on event "purchase": keys starting with '
-          r'"$" are reserved for auto-properties.',
+      r'Property "$plan" on event "purchase" was dropped: keys starting with '
+          r"'$' are reserved",
     ]);
   });
 

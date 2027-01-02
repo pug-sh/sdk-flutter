@@ -301,7 +301,8 @@ Custom events can use any event name of up to 255 letters, digits, `_`, `.` and
 `-`, and any supported property values. An event with another name, such as
 `Order Completed`, is dropped with a warning, as is `crawler_request`, which the
 server reserves for its crawler collectors, and so is a property whose key
-starts with `$`, which is reserved for auto-properties:
+starts with `$`, which is reserved for auto-properties. The one exception is
+[`$passive`](#passive-events).
 
 ```dart
 Pug.track('checkout_step_viewed');
@@ -387,6 +388,40 @@ Property values supported by the SDK:
 
 Unsupported or non-finite values are dropped.
 
+### Passive Events
+
+Some events come while the user isn't there, such as a sync in the background.
+Mark one with `$passive`, and it counts neither as a visit nor for when the user
+was last seen:
+
+```dart
+Pug.track('sync_done', props: {r'$passive': true});
+```
+
+It begins no session and keeps none going. If one is running, the event belongs
+to it.
+
+Pug knows which well-known events are passive, such as `notification_received`
+and `payment_failed`, so those need no mark. `false` makes one of them count, for
+example when a payment fails while the user is at the checkout:
+
+```dart
+Pug.track.paymentFailed(
+  amount: 49.0,
+  currency: 'USD',
+  extras: {r'$passive': false},
+);
+```
+
+- Anything but `true` or `false` is dropped with a warning, as if the event had
+  no mark.
+- The `app_update` that the SDK tracks is passive, since the first launch after an
+  update can be one in the background. It stands outside the session that
+  `app_open` begins.
+- If you host the server yourself, update it first. An older one counts a passive
+  event as activity, and shows one that comes outside a session as a session of
+  its own.
+
 ## Identify Users
 
 ```dart
@@ -404,6 +439,9 @@ The first identify call includes the anonymous ID so the backend can merge anony
 External IDs must not start with `cookieless-` or `crawler-`, which the server reserves for IDs it derives itself, and can be at most 255 characters. `identify()` logs and ignores such an ID without sending it.
 
 ## Reset And Sessions
+
+A session ends `idleTimeout` after its last event that isn't
+[passive](#passive-events), or `maxDuration` after it began.
 
 The SDK stores a project-scoped device ID separately from session state. That
 device ID is reused for session records and identify calls.

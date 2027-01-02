@@ -103,6 +103,9 @@ class PropertyValue {
   }
 }
 
+/// The one property starting with `$` that an app may set.
+const passiveProperty = r'$passive';
+
 class PropertyMapper {
   const PropertyMapper({this.logger = const NoopPugLogger()});
 
@@ -125,16 +128,26 @@ class PropertyMapper {
   ) {
     final custom = <String, Object?>{};
     for (final MapEntry(:key, :value) in properties.entries) {
-      if (value != null && key.startsWith(r'$')) {
-        logger.warn(
-          'Pug dropped property "$key" on event "$kind": keys starting with '
-          '"\$" are reserved for auto-properties.',
-        );
+      final problem = _problemWith(key, value);
+      if (problem != null) {
+        logger.warn('Property "$key" on event "$kind" was dropped: $problem');
         continue;
       }
       custom[key] = value;
     }
     return mapProperties(custom);
+  }
+
+  String? _problemWith(String key, Object? value) {
+    if (value == null || !key.startsWith(r'$')) {
+      return null;
+    }
+    if (key != passiveProperty) {
+      return r"keys starting with '$' are reserved";
+    }
+    return value is bool
+        ? null
+        : 'expected true or false, got ${value.runtimeType}';
   }
 
   Map<String, PropertyValue> mapAutoProperties(
@@ -247,9 +260,12 @@ class WellKnownPropertyField {
 }
 
 class WellKnownEventSchema {
-  const WellKnownEventSchema(this.fields);
+  const WellKnownEventSchema(this.fields, {this.passive = false});
 
   final Map<String, WellKnownPropertyField> fields;
+
+  /// Whether the event can come while the user isn't there.
+  final bool passive;
 }
 
 class IdentifyRequest {
